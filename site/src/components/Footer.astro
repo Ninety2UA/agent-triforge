@@ -1,14 +1,14 @@
 ---
 // The footer is the site map: every section and every docs, guide and tutorial page, so without
-// JavaScript (where the phone menu is a link here) every page is reachable. The install copy control
-// and the version close the page.
+// JavaScript (where the phone menu is a link here) every page is reachable. The install copy control,
+// the version and the maker, linked to his own site, close the page.
 import Mark from './Mark.astro';
 import CodeBlock from './CodeBlock.astro';
 import { INSTALL_HREF, NAV } from '@/data/nav';
 import { LEAD_TABS } from '@/data/leads.mjs';
 import { PERSONAS_PAGE } from '@/lib/docs-map.mjs';
 import { INSTALL } from '@/data/content';
-import { GH, VERSION, RELEASED } from '@/lib/site.mjs';
+import { GH, MAKER, VERSION, RELEASED } from '@/lib/site.mjs';
 import { sectionPages } from '@/lib/docs.mjs';
 import { writtenTutorials } from '@/lib/tutorials.mjs';
 
@@ -49,7 +49,7 @@ const columns = [
     </div>
     <div class="ftr-bot">
       <div><CodeBlock lines={INSTALL.claude} label="Copy the Claude Code install commands" /></div>
-      <small>MIT license. Version {VERSION}, released {RELEASED}. Made by Ninety2UA.</small>
+      <small>MIT license. Version {VERSION}, released {RELEASED}. <span class="ftr-maker">Made by <a href={MAKER.href}>{MAKER.name}</a>.</span></small>
     </div>
   </div>
 </footer>

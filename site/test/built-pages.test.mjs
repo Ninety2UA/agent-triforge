@@ -180,3 +180,15 @@ test('the kit routes are injected under astro dev only', async () => {
   for (const command of ['build', 'preview', 'sync']) assert.deepEqual(injected(command), [], `astro ${command} injects the kit`);
   assert.match(readFileSync(join(SITE, 'astro.config.mjs'), 'utf8'), /^\s*kitDevRoute\(\),/m, 'astro.config.mjs does not register the kit integration');
 });
+
+// The footer names who made Agent Triforge and links his own site, on every page, once, as a plain followed link.
+test('every page credits the maker in the footer with a link to his site', { skip }, () => {
+  const problems = [];
+  for (const p of pages()) {
+    const footer = p.html.slice(p.html.lastIndexOf('<footer'));
+    const links = [...footer.matchAll(/<a\b[^>]*href="https:\/\/dbenger\.com\/"[^>]*>([^<]*)<\/a>/g)];
+    if (links.length !== 1 || links[0][1] !== 'Dominik Benger' || /\brel="[^"]*nofollow/.test(links[0][0])) problems.push(p.url);
+    else if (!/Made by <a\b[^>]*>Dominik Benger<\/a>\./.test(footer)) problems.push(`${p.url}: the sentence`);
+  }
+  assert.deepEqual(problems, []);
+});
