@@ -7,12 +7,11 @@ set -euo pipefail
 ROOT=$(bash "$SKILL_DIR/scripts/locate-triforge.sh") || exit $?
 source "$ROOT/scripts/invoke-external.sh"
 
-# TDD test writing via the tester role (15 min timeout for TDD cycles). If scope
-# covers 5+ files, the tester spawns internal subagents for parallel test writing.
+# TDD test writing via the tester role (15 min timeout for TDD cycles).
 TEST_OUT="${TMPDIR:-/tmp}/test_$$_$(date +%s).txt"
 DISPATCH_RC=0
 dispatch_role tester "test_writer" \
-  "Test scope: changed files from ops/TASKS.md and ops/CHANGELOG.md. If scope covers 5+ files, spawn a separate agent per file/module for parallel test writing. Merge all results into ops/TEST_RESULTS.md." \
+  "Test scope: changed files from ops/TASKS.md and ops/CHANGELOG.md. Write the results to ops/TEST_RESULTS.md." \
   "$TEST_OUT" 900 || DISPATCH_RC=$?
 
 if [ "$DISPATCH_RC" -eq 40 ]; then

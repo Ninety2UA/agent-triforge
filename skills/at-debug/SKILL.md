@@ -5,7 +5,7 @@ argument-hint: "[bug description or error message]"
 disable-model-invocation: true
 metadata:
   triforge-consumer: "lead"
-  version: "4.3.2"
+  version: "4.4.0"
 ---
 
 # Debug

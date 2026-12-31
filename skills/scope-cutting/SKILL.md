@@ -4,7 +4,7 @@ description: "Use when a sprint exceeds 15 tasks, cycle 3 still has P2 findings,
 metadata:
   triforge-consumer: "the lead"
   triforge-phase: "1.5 (plan validation); mid-sprint"
-  version: "4.3.2"
+  version: "4.4.0"
 ---
 
 # Scope Cutting
@@ -15,7 +15,6 @@ When a sprint has too many tasks, too many review cycles, or is running over tim
 
 - Sprint has > 15 tasks
 - Review cycle 3 still has P2 issues
-- Context window approaching limits (150+ tool calls)
 - User requests faster delivery
 - Estimated effort exceeds available time
 

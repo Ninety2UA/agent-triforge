@@ -140,9 +140,9 @@ for item in raw.split(b'\0'):
 # skills/wave-orchestration/SKILL.md point here with a one-line summary
 # instead of restating the rungs; scripts/validate-versions.sh (check 2) fails
 # when any other shipped file carries the phrase, a colon, and the rung list
-# again. The `opus` rung names Opus 5.5 with its Claude Code floor (D-037).
+# again. The `opus` rung names Opus 5.6 with its Claude Code floor (D-037).
 # Callers print the text with triforge_ladder.
-TRIFORGE_MODEL_LADDER='Downgrade ladder for narrow runtime tasks: `fable`+`max` (lead + never-downgrade tier when available; otherwise latest `opus` at `max` — the model steps down, the effort does not) → `opus` (Opus 5.5, Claude Code ≥ 2.1.280) + `xhigh` → `opus`+`high` → `sonnet` (Sonnet 5.5) + `high`. Never downgrade security-sentinel, plan-checker, or findings-synthesizer.'
+TRIFORGE_MODEL_LADDER='Model ladder for sub-agents: `opus`+`high` (the never-downgrade tier) → `opus`+`medium` (Opus 5.6, Claude Code ≥ 2.1.354) → `sonnet`+`high` (Sonnet 5.6). Never downgrade security-sentinel, plan-checker, or findings-synthesizer.'
 
 # triforge_ladder — print the ladder text (one line, newline-terminated).
 triforge_ladder() {
@@ -155,8 +155,8 @@ triforge_ladder() {
 # or a manifest entry the validator passes is one every dispatch takes.
 # ladder_parse(text) returns (rungs, trio) or None: the rungs are separated by
 # arrows, each naming its model and its effort as its first two backticked
-# words; the first is the tier "top" and also names its fallback model at the
-# same effort, every other is <model>-<effort>; the trio is the "Never
+# words; the first is the tier "top", every other is <model>-<effort>; the
+# trio is the "Never
 # downgrade" sentence. A manifest entry holds PERSONA_KEYS only, a class from
 # PERSONA_CLASSES, and, for a runnable class or wherever it is set, a tier
 # from the rungs and a max_turns persona_turns_ok accepts. Single-quoted:
@@ -165,7 +165,7 @@ _LADDER_PY='
 import re
 from collections import namedtuple
 
-Rung = namedtuple("Rung", "name model effort fallback")
+Rung = namedtuple("Rung", "name model effort")
 PERSONA_CLASSES = ("read", "read-web", "exec", "lease", "agent-team")
 PERSONA_RUNNABLE = ("read", "read-web", "exec")
 PERSONA_KEYS = ("class", "tier", "never_downgrade", "max_turns")
@@ -180,9 +180,9 @@ def ladder_parse(text):
     rungs = []
     for i, r in enumerate(rungs_text.split("→")):
         ticks = re.findall(r"`([^`]+)`", r)
-        if len(ticks) < 2 or (i == 0 and (len(ticks) < 4 or ticks[3] != ticks[1])):
+        if len(ticks) < 2:
             return None
-        rungs.append(Rung("top" if i == 0 else ticks[0] + "-" + ticks[1], ticks[0], ticks[1], ticks[2] if i == 0 else ""))
+        rungs.append(Rung("top" if i == 0 else ticks[0] + "-" + ticks[1], ticks[0], ticks[1]))
     trio = [n.strip() for n in re.split(r",|\bor\b", never.strip().rstrip(".")) if n.strip()]
     names = [r.name for r in rungs]
     if not sep or len(rungs) < 2 or len(set(names)) != len(names) or not trio or not all(re.fullmatch(r"[a-z0-9][a-z0-9-]*", n) for n in trio):
@@ -292,12 +292,7 @@ TRIFORGE_CLAUDE_SANDBOX_FLOOR="2.1.325"
 #               this says so or launch_full_access (below) reads it from the
 #               words, and validate-versions fails when the two disagree for a
 #               shipped lead; wait_budget_s the
-#               longest single wait the lead's shell tool allows; the two
-#               tool_vocab_* lists are the tool names the lead's PostToolUse
-#               hook payload carries, read and action (what the paralysis
-#               monitor classifies; a name in neither counts as an action, and
-#               "<tool>(read)" is a shell tool whose command only reads);
-#               goal_gate the
+#               longest single wait the lead's shell tool allows; goal_gate the
 #               completion-gate command ("" = none, the ops/.sprint-complete
 #               sentinel alone); ask_user the question tool ("" = none);
 #               plugin_root_env the variable the host exports for the plugin
@@ -329,8 +324,6 @@ CLIS = {
             "model_argv": "--model {}",
             "effort_argv": "--effort {}",
             "wait_budget_s": 600,
-            "tool_vocab_read": "Read Grep Glob LS WebFetch WebSearch TaskList TaskGet NotebookRead",
-            "tool_vocab_action": "Edit Write Bash NotebookEdit Agent Skill",
             "goal_gate": "/goal",
             "ask_user": "AskUserQuestion",
             "native_subagents_enforced_tools": True,
@@ -345,7 +338,7 @@ CLIS = {
         "binary_env": "",
         "resolver": "",
         "version_re": "",
-        "model": "Gemini 4 Neon (High)",
+        "model": "Gemini Neon (High)",
         "model_env": "AGY_MODEL",
         "install": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
         "login": "run `agy` interactively once to complete login",
@@ -365,7 +358,7 @@ CLIS = {
         "binary_env": "",
         "resolver": "",
         "version_re": "",
-        "model": "gpt-6.2-astra",
+        "model": "gpt-6.3-astra",
         "model_env": "CODEX_MODEL",
         "install": "npm install -g @openai/codex (or brew install codex)",
         "login": "run `codex login`",
@@ -376,14 +369,12 @@ CLIS = {
         "opt_in_roles": [],
         "consent": False,
         "instructions": "agents-chain",
-        "lead": {   # D-047 profile; the hook payload names exec_command Bash and keeps apply_patch (CDX-21)
+        "lead": {   # D-047 profile
             "launch_argv": "codex exec -s danger-full-access -c approval_policy=\"never\" -c background_terminal_max_timeout=900000",
             "full_access": True,
             "model_argv": "-m {}",
             "effort_argv": "-c model_reasoning_effort={}",
             "wait_budget_s": 900,
-            "tool_vocab_read": "Bash(read)",
-            "tool_vocab_action": "Bash apply_patch",
             "goal_gate": "",
             "ask_user": "",
             "native_subagents_enforced_tools": False,
@@ -398,7 +389,7 @@ CLIS = {
         "binary_env": "",
         "resolver": "",
         "version_re": "",
-        "model": "openrouter/z-ai/glm-5.3",
+        "model": "openrouter/z-ai/glm-5.4",
         "model_env": "OPENCODE_MODEL",
         "install": "curl -fsSL https://opencode.ai/install | bash",
         "login": "set OPENROUTER_API_KEY, or run `opencode auth login` and connect the openrouter provider",
@@ -418,7 +409,7 @@ CLIS = {
         "binary_env": "",
         "resolver": "",
         "version_re": "",
-        "model": "kimi-code/k3",
+        "model": "kimi-code/k3.1-pro",
         "model_env": "KIMI_MODEL",
         "install": "curl -fsSL https://code.kimi.ai/kimi-code/install.sh | bash",
         "login": "run `kimi login`",
@@ -481,7 +472,7 @@ CLIS = {
         "model": "grok-4.7",
         "model_env": "GROK_MODEL",
         "install": "curl -fsSL https://x.ai/cli/install.sh | bash",
-        "login": "run `grok login` (`grok login --device-code` on a host without a browser), or set XAI_API_KEY",
+        "login": "run `grok login` (`grok login --device-auth` on a host without a browser), or set XAI_API_KEY",
         "env_keys": ["XAI_API_KEY", "GROK_HOME"],
         "lane": "shell",
         "egress": "xAI",
@@ -719,7 +710,8 @@ print(install_fix(cli))
 # _registry_binary <cli> [<binary> <resolver>] — the binary to look up on PATH:
 # the entry's resolver's answer when the registry names one and the function is
 # defined (cursor: _cursor_bin, which prints the verified absolute path), else
-# the plain `binary` name. The two fields are one registry read (cli_field)
+# the plain `binary` name, or nothing when a
+# binary of that name is on PATH and the resolver refused it. The two fields are one registry read (cli_field)
 # unless the caller hands them over from a cli_table row (the session-start
 # detection loop: one read for the whole tier). rc 2 for an unknown CLI.
 _registry_binary() {
@@ -729,9 +721,13 @@ _registry_binary() {
     BIN=${ROW%%$'\t'*}
     RESOLVER=${ROW#*$'\t'}
   fi
-  if [ -n "$RESOLVER" ] && command -v "$RESOLVER" >/dev/null 2>&1 && OUT=$("$RESOLVER" 2>/dev/null) && [ -n "$OUT" ]; then
-    printf '%s\n' "$OUT"
-    return 0
+  if [ -n "$RESOLVER" ] && command -v "$RESOLVER" >/dev/null 2>&1; then
+    if OUT=$("$RESOLVER" 2>/dev/null) && [ -n "$OUT" ]; then
+      printf '%s\n' "$OUT"
+      return 0
+    fi
+    # a binary of that name the resolver refused: nothing to look up
+    if command -v "$BIN" >/dev/null 2>&1; then return 0; fi
   fi
   printf '%s\n' "$BIN"
 }

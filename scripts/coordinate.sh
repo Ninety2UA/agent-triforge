@@ -13,7 +13,7 @@
 #                     the flags that carry [lead] model and effort ("{}" =
 #                     the value), placed after launch_argv and before the
 #                     prompt; an empty value adds nothing (a Codex lead's
-#                     defaults are gpt-6.2-astra at xhigh, Claude Code's empty).
+#                     defaults are gpt-6.3-astra at high, Claude Code's empty).
 #   lead.goal_gate    non-empty (Claude Code: /goal): the prompt LEADS with
 #                     "<goal_gate> <completion checklist>" (a slash command
 #                     works only as the first line of a headless prompt).
@@ -66,10 +66,10 @@
 #   --allow-full-access  The human's acknowledgement that the lead's launch
 #                        line runs with full access (R50); needed only when it
 #                        asks for it
+#   -h, --help           Print the usage, these flags and the exit codes
 #
 # Exit codes:
-#   0   sprint complete (the sentinel exists), the dry run printed, or the
-#       iterations ran out without completion (the closing lines say so)
+#   0   sprint complete (the sentinel exists), or the dry run printed
 #   1   usage error, the lead can't be resolved, its CLI is not on PATH, the
 #       helper library is missing, or TMPDIR is not private (another user
 #       could rename entries in it), checked before any session
@@ -80,6 +80,7 @@
 #       checked before any session or ledger read
 #   69  the lead's run failed deterministically (not logged in, quota spent,
 #       binary missing): stopped after that iteration, class and fix printed
+#   75  the iterations ran out without completion: run it again to continue
 #   77  the launch line asks for full access and --allow-full-access was not
 #       given: the line was printed, nothing ran
 
@@ -94,16 +95,27 @@ DRY_RUN=false
 LEAD_OVERRIDE=""
 ALLOW_FULL_ACCESS=false
 
+# _coord_value <flag> <value> <what it takes> <pattern> — refuse a bad value
+# where it is read: checked after the loop, a second --max would hide that the
+# first one had swallowed --dry-run, and a real sprint would start
+_coord_value() {
+  [[ $2 =~ ^($4)$ ]] && return 0
+  echo "coordinate.sh: $1 takes $3, not '$2' (nothing ran)" >&2
+  exit 1
+}
+
 USAGE='Usage: ./scripts/coordinate.sh "goal description" [--max N] [--convergence fast|standard|deep] [--team] [--dry-run [--lead <cli>]] [--allow-full-access]'
 
 while [[ $# -gt 0 ]]; do
   case $1 in
     --max)
-      MAX_ITERATIONS="$2"
+      MAX_ITERATIONS="${2:-}"
+      _coord_value --max "$MAX_ITERATIONS" "a whole number from 1" '[1-9][0-9]*'
       shift 2
       ;;
     --convergence)
-      CONVERGENCE="$2"
+      CONVERGENCE="${2:-}"
+      _coord_value --convergence "$CONVERGENCE" "fast, standard or deep" 'fast|standard|deep'
       shift 2
       ;;
     --team)
@@ -125,6 +137,17 @@ while [[ $# -gt 0 ]]; do
     --allow-full-access)
       ALLOW_FULL_ACCESS=true
       shift
+      ;;
+    -h|--help)
+      echo "$USAGE"
+      sed -n '/^# Flags:/,/^set -/p' "$0" | sed '$d; s/^# \{0,1\}//'
+      exit 0
+      ;;
+    -*)
+      # never the goal: a mistyped --dry-run would start a real sprint
+      echo "coordinate.sh: unknown flag $1 (nothing ran)" >&2
+      echo "$USAGE" >&2
+      exit 1
       ;;
     *)
       if [ -z "$GOAL" ]; then
@@ -325,7 +348,7 @@ Follow the Agent Triforge framework (docs/agent-triforge.md); each phase dispatc
 - Phase 1: Planning — skip if TASKS.md already exists for this goal
 - Phase 1.5: Plan validation — run the plan-checker persona
 - Phase 2: Build — use wave orchestration for complex builds
-- Phase 3: Parallel review — the analyst and reviewer roles, any enrolled optional lanes, and the reviewer personas
+- Phase 3: Parallel review — the analyst and reviewer roles, any enrolled optional lanes, and the reviewer personas the diff calls for (all five on a high-ceremony plan or in deep mode)
 - Phase 4: Process reviews — run the findings-synthesizer persona
 - Phase 5: Test — the tester role writes and runs tests; a code or test change after the converged review gets a delta review before completion
 - Phase 6: Wrap up — compound knowledge, update STATE.md
@@ -490,7 +513,7 @@ DONE=false
 # shared one without the sticky bit (or another user's), a second user could
 # move the directory aside and put one holding a link at run.log in its place,
 # and the next redirect would truncate the link's target. Such a TMPDIR is
-# refused, as the monitors and the lease root refuse it.
+# refused, as the lease root refuses it.
 COORD_TMP="${TMPDIR:-/tmp}"
 if ! python3 -c "${_PY_PRELUDE}"'
 import os, stat, sys

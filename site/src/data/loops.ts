@@ -33,8 +33,8 @@ export const LOOP = {
   review: {
     name: 'loop-review',
     short: 'the review loop',
-    label: 'Loop: five reviewers read the change at once, their findings are counted as critical, important and minor, the fixes go in, and on the second pass only minor findings are left, so it stops.',
-    caption: 'Five reviewers at once, the fixes, and a second pass with only minor findings left',
+    label: 'Loop, with a change that calls for three specialists: five reviewers read it at once, their findings are counted as critical, important and minor, the fixes go in, and on the second pass only minor findings are left, so it stops.',
+    caption: 'A change that calls for three specialists: five reviewers at once, the fixes, and a second pass with only minor findings left',
     title: 'Reviews until findings converge',
   },
   unattended: {

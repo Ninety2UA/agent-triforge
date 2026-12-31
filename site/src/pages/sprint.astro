@@ -166,7 +166,7 @@ const run = (prefix: string) => [`${prefix}at-plan <goal>`, `${prefix}at-build`,
         <div>
           <div class="sec-head">
             <h2 id="review-h">Review until it converges</h2>
-            <p>In <code>at-ship</code>, five lanes review the change at once. Each writes its own file, findings are ranked P1, P2 or P3 with a confidence tier, and a low-confidence finding is never P1. Each ends with a Coverage line, and one that reports less than complete, or omits the line, blocks convergence.</p>
+            <p>In <code>at-ship</code>, two lanes always review the change, and the lead adds a specialist where the change calls for one. All run at once. Each writes its own file, findings are ranked P1, P2 or P3 with a confidence tier, and a low-confidence finding is never P1. Each ends with a Coverage line, and one that reports less than complete, or omits the line, blocks convergence.</p>
           </div>
           <ul class="c-lanes">
             {LANES.map((l) => (

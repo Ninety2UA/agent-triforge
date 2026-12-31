@@ -31,6 +31,10 @@ Prose carries what a model cannot infer: the goal, the done condition, the safe 
 - No harness tool names outside `references/<harness>.md` — the capitalized Claude Code tool names, agy's and Codex's snake_case tool names, a bare shell-tool reference, a harness command line — where `<harness>` is `claude`, `codex`, `antigravity`, `agy`, `opencode`, `kimi`, `cursor`, `grok` or `devin`.
 - Never branch on the lead's CLI name in shell: read a registry field or a capability (KTD1). The registry and roster lanes (`registry.sh`, `roster.sh`) are the only files that may.
 
+## Measure a behaviour change
+
+`validate-skills.sh` checks form, not effect. When a change to skill or persona text is meant to change what a model does, write the pass bar down first, run the task with the old text and with the new, and keep the change only if it clears the bar. If the old text already gets a full score, the task is too easy to show anything: use a harder one. Prefer removing a line to adding one, and add a line only for a failure you can point at.
+
 ## Validate
 
 `bash ./scripts/validate-skills.sh` fails on every rule; `--warn` downgrades the newer rules to warnings while you iterate (`--strict` is accepted and changes nothing). `--self-test` runs the fixtures under `./scripts/fixtures/validate-skills/`, one scratch repo per rule with an `EXPECT` file: add or adjust a fixture whenever a rule changes. `skills-ref validate` runs when the binary is installed; until then its verdict on `disable-model-invocation` and `argument-hint` is pending.

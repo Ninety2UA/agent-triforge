@@ -249,7 +249,7 @@ ls ops/REVIEW_*.md
 
 ### What happens
 
-Five reviewers read the change at once, each writing its own `ops/REVIEW_*.md`: Antigravity on architecture and design, Codex on logic, security and tests, and the `security-sentinel`, `performance-oracle` and `code-simplicity-reviewer` personas. The `findings-synthesizer` persona merges their findings into one list ranked P1, P2 or P3, each with a confidence tier.
+Two reviewers always read the change, at once, each writing its own `ops/REVIEW_*.md`: Antigravity on architecture and design, Codex on logic, security and tests. The lead adds the `security-sentinel`, `performance-oracle` or `code-simplicity-reviewer` persona when the change calls for one, so a small sprint may list only two files. The `findings-synthesizer` persona merges their findings into one list ranked P1, P2 or P3, each with a confidence tier.
 
 The lead fixes the P1 and P2 findings and checks whether the review has converged. In the default `standard` mode that means no P1 or P2 is left. If some are, the reviewers go again, three cycles at most, and then the lead hands you what is left with a recommendation. `--convergence fast` on the goal line stops once no P1 is left; `--convergence deep` also waits for fewer than 3 P3.
 

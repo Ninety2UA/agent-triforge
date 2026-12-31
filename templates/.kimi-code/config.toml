@@ -15,7 +15,7 @@
 #                    invocation by scripts/invoke-external.sh (invoke_kimi +
 #                    the lease_dispatch kimi case). Honored in -p since 0.41.0
 #                    (probe KIMI-07). This env var is the authoritative switch.
-#   default_model -> -m "${KIMI_MODEL:-kimi-code/k3}" on every invocation.
+#   default_model -> -m "${KIMI_MODEL:-kimi-code/k3.1-pro}" on every invocation.
 #   deny rules    -> NOT these. Reviewer read-only is the `tools` allowlist in
 #                    kimi-agents/reviewer.md (loaded via --agent-file) plus the
 #                    lease worktree and the KIMI_* env allowlist (R35).
@@ -24,7 +24,7 @@ telemetry = false
 # Managed OAuth alias that `kimi login` provisions. The older open-platform id is
 # not managed and fails on OAuth hosts. Coding alternative:
 # kimi-code/kimi-for-coding. The roster overrides via KIMI_MODEL / -m.
-default_model = "kimi-code/k3"
+default_model = "kimi-code/k3.1-pro"
 
 # Bash denylist — reference only. Rules match in order; the first match wins.
 # Even in the user file, whether they bind under headless -p ("Never Ask" mode,

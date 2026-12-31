@@ -5,7 +5,7 @@ argument-hint: "<goal description>"
 disable-model-invocation: true
 metadata:
   triforge-consumer: "lead"
-  version: "4.3.2"
+  version: "4.4.0"
 ---
 
 # Coordinate (full sprint cycle)
@@ -37,8 +37,8 @@ All phases run in order; [phases](references/phases.md) carries each phase's act
 - Phase 0: `codebase-analyst` through Antigravity (skip if unnecessary); read the updated `ops/` files after it completes. Captured output is promoted into `ops/ARCHITECTURE.md` only when non-empty with a SUCCESS status sidecar; a failed run continues without it.
 - Pre-plan: `learnings-researcher` over `ops/solutions/` and `ops/decisions/`, skipped on a skeleton store.
 - Phase 1: `writing-plans` and `shadow-path-tracing`, `ops/CONTRACTS.md` types embedded, waves grouped, `ops/TASKS.md` written. Phase 1.1: list every critical assumption in the plan; pause for the user on any that could change the architecture or approach, or rule it when no user is answering. Phase 1.5: `plan-checker` until APPROVED, max 3 rounds.
-- Phase 2: wave orchestration; sub-agent mode below 5 tasks, agent-team mode at 5 or more; `integration-verifier` between waves; risk scoring.
-- Phase 3: the roster's analyst and reviewer roles (shipped as Antigravity and Codex) in the background plus `security-sentinel`, `performance-oracle`, `code-simplicity-reviewer`, `convention-enforcer` and `architecture-strategist` as personas, all at once. Phase 4: `findings-synthesizer`, `iterative-refinement`, fix P1 + P2, loop if needed, max 3 cycles.
+- Phase 2: wave orchestration; sub-agent mode below 5 tasks, agent-team mode at 5 or more; `integration-verifier` between waves.
+- Phase 3: the roster's analyst and reviewer roles (shipped as Antigravity and Codex) in the background, plus the review personas the diff calls for, all at once. Phase 4: `findings-synthesizer`, `iterative-refinement`, fix P1 + P2, loop if needed, max 3 cycles.
 - Phase 5: `test-gap-analyzer`, then the roster's tester role (shipped as Codex) writes tests with the failing test first; fix until green, max 3 cycles; a code or test change after the converged review gets a non-author delta review, counted against the cycle cap.
 - Phase 6: `knowledge-compounding` when the work corrected a wrong belief (a failed approach or hypothesis, a P1 or P2 a reviewer caught, a wrong assumption or doc; the skill alone decides what is written), update `ops/CHANGELOG.md`, `ops/MEMORY.md`, `ops/TASKS.md`, archive review files to `ops/archive/<today>/`, `verification-before-completion`, write `ops/STATE.md`, create the marker last, then the sprint summary for the user.
 

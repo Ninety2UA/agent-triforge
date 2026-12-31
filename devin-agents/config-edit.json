@@ -21,7 +21,7 @@
   "show_hints": false,
   "permissions": {
     "allow": [],
-    "deny": ["Exec(git push)", "Exec(git pull)", "Exec(git fetch)", "Exec(git commit)", "Exec(git rebase)", "Exec(git checkout)", "Exec(git switch)"],
+    "deny": ["Computer(*)", "Exec(git push)", "Exec(git pull)", "Exec(git fetch)", "Exec(git commit)", "Exec(git rebase)", "Exec(git checkout)", "Exec(git switch)"],
     "ask": []
   }
 }

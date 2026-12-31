@@ -24,7 +24,7 @@ agent-triforge/                     (plugin — installed automatically)
 │       └── agents/openai.yaml            Codex skill metadata
 ├── hooks/
 │   ├── hooks.json                    Hook registration
-│   └── handlers/                     4 lifecycle hook scripts, plus monitors.py (the monitors' state and classifier)
+│   └── handlers/                     2 lifecycle hook scripts (session start, pre-compact)
 ├── settings.json                     Default env vars
 ├── AGENTS.md                         The plugin's own instructions: checks, conventions, confinement, human-only actions
 ├── templates/                        Project bootstrapping templates (AGENTS.md pointer block, ops/ skeleton, per-CLI files)

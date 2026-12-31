@@ -250,10 +250,9 @@ ${RPKG}" \
 AGY_PID=$!
 fi
 
-# If scope covers 5+ files, the reviewer CLI may spawn internal subagents.
 if _lane_on CODEX; then
 dispatch_role reviewer "logic_reviewer" \
-  "Review scope: tasks marked [R] in ops/TASKS.md; the review package below holds each of those tasks with its fields (Accept:, Fails when: and the rest), the changed files and the diff. If scope covers 5+ files, spawn separate agents for logic review, security audit, and test coverage analysis — merge all findings into ops/REVIEW_CODEX.md, with one Coverage line, the lowest any agent reported. Otherwise review sequentially and write to ops/REVIEW_CODEX.md if you can; otherwise return the review as your response. $REVIEW_JUDGE_RULE $REVIEW_COVERAGE_RULE
+  "Review scope: tasks marked [R] in ops/TASKS.md; the review package below holds each of those tasks with its fields (Accept:, Fails when: and the rest), the changed files and the diff. Write the review to ops/REVIEW_CODEX.md if you can; otherwise return the review as your response. $REVIEW_JUDGE_RULE $REVIEW_COVERAGE_RULE
 
 ${RPKG}" \
   "$CODEX_OUT" 600 &

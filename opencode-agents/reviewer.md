@@ -1,7 +1,7 @@
 ---
-description: Cross-reviewer for the optional tier — read-only logic/security review on OpenRouter (default GLM 5.3). Produces findings in the shared vocabulary for the lead to merge into ops/REVIEW_OPENCODE.md. Invoked as the reviewer role when the roster routes a review to opencode.
+description: Cross-reviewer for the optional tier — read-only logic/security review on OpenRouter (default GLM 5.4). Produces findings in the shared vocabulary for the lead to merge into ops/REVIEW_OPENCODE.md. Invoked as the reviewer role when the roster routes a review to opencode.
 mode: subagent
-model: openrouter/z-ai/glm-5.3
+model: openrouter/z-ai/glm-5.4
 permission:
   edit: deny
   bash: deny
@@ -27,7 +27,7 @@ not attempt to write files, run shell commands, or fetch the network.
 
 ## Model note
 
-Default model is `openrouter/z-ai/glm-5.3` (OpenRouter). The roster overrides it
+Default model is `openrouter/z-ai/glm-5.4` (OpenRouter). The roster overrides it
 via `OPENCODE_MODEL` / the `-m` flag on every invocation.
 
 ## Dispatch contract (shared by every lane)

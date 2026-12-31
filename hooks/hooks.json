@@ -11,21 +11,6 @@
         ]
       }
     ],
-    "PostToolUse": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/handlers/context-monitor.sh\""
-          },
-          {
-            "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/handlers/tool-failure-monitor.sh\""
-          }
-        ]
-      }
-    ],
     "PreCompact": [
       {
         "matcher": "",

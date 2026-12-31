@@ -13,7 +13,7 @@ The motion shows plain sentences and product names only, never code: no file nam
 - `src/ds.js` is the dot engine every composition shares: formations on a strict grid, spring morphs between them, and two inks printed in order, the accent last. `src/ds.css` holds the type. `build.py` inlines both into each composition.
 - The film's scenes run on their own clock, and a piecewise-linear map (`OLD` and `NEW` in `src/film.html`) lands each chapter on its start in `src/film-chapters.json`. Change a chapter start in `NEW` and in `film-chapters.json` together. The site reads the chapter list, and the build fails without it.
 - The README hero's line matches the site's sub-line: "One agent leads. The others build, review and test, and nothing merges until a different agent has checked it." Change both together.
-- The words state facts about the framework. Keep them true to the repo (`scripts/lib/registry.sh`, `templates/ops/roster.toml`): eight CLIs, the core trio Claude Code, Codex and Antigravity, the five optional CLIs OpenCode, Kimi Code, Cursor, Grok Build and Devin, five reviewers in the test phase, up to three fix cycles, and up to five unattended sessions.
+- The words state facts about the framework. Keep them true to the repo (`scripts/lib/registry.sh`, `templates/ops/roster.toml`): eight CLIs, the core trio Claude Code, Codex and Antigravity, the five optional CLIs OpenCode, Kimi Code, Cursor, Grok Build and Devin, five reviewers in the test phase (two always run; the example changes a login endpoint, which calls for all three specialists), up to three fix cycles, and up to five unattended sessions.
 
 ## Third-party files
 

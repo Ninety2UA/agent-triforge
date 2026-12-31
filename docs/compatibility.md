@@ -2,17 +2,17 @@
 
 # Compatibility
 
-Floors and tested versions come from the newest capability probe record, the 2026-11 cycle, kept in the maintainer's own records. "The current record" always means the newest `ops/research/*-probe-record.md`. A CLI the probe host could not exercise says so in its row and why. The core trio is required, and the optional tier is enrolled through `at-setup`. This baseline supersedes the September 2026 one, as that one superseded July's (D-034).
+Floors and most tested versions come from the newest capability probe record, the 2026-11 cycle, kept in the maintainer's own records. 4.4.0 moved the pins without a new full record: the Claude, agy and Codex lanes were run live on them (a builder lease, a read persona on Claude and on Codex, a Codex reviewer, an agy analyst), and the rest is covered by the static self-tests. "The current record" always means the newest `ops/research/*-probe-record.md`. A CLI the probe host could not exercise says so in its row and why. The core trio is required, and the optional tier is enrolled through `at-setup`. This baseline supersedes the September 2026 one, as that one superseded July's (D-034).
 
 | CLI | Tier | Floor (KTD-13) | Tested | READY probe |
 |---|---|---|---|---|
-| Claude Code (`claude`) | core | ≥ 2.1.277 (a claude worker: ≥ 2.1.325; a persona: a build with `--safe-mode`) | 2.1.330 (Fable rows not run: the account's Fable limit, CC-02) | `claude --version` |
-| Antigravity (`agy`) | core | ≥ 1.1.27 | 1.5.14 (the Triforge agent pack rows did not run in the 2026-11-23 record because the pack was not installed in the probe host's user tier; after installing it, a native `codebase-analyst` call on Gemini 4 Neon (High) answered READY and `architecture-reviewer` ran no shell command; the expiry shapes were read on 1.5.0) | `agy --model "Gemini 4 Neon (High)" -p "Respond with only: READY"` (an account without Neon: `"Gemini 3.8 Flash (High)"`) |
-| Codex (`codex`) | core | ≥ 0.166.0 | 0.171.0 on `gpt-6.2-astra`: the shell rows passed once the probe host's pending macOS launch check for 0.171's shell helper was answered (D-084); CDX-21 records the untrusted-project rule (D-076). `--disable plugins` also run on 0.153.0 | `codex exec "Respond with only: READY"` |
-| OpenCode (`opencode`) | optional | ≥ 1.18.20, V1 line (V2 refused) | Not tested in this cycle: the probe host has V2 (2.3.2), which the lane refuses. V1 last tested on 1.18.30 | `opencode run --format json -m openrouter/z-ai/glm-5.3 "…"` |
+| Claude Code (`claude`) | core | ≥ 2.1.277 (a claude worker: ≥ 2.1.325; a persona: a build with `--safe-mode`) | 2.1.358 | `claude --version` |
+| Antigravity (`agy`) | core | ≥ 1.1.27 | 1.6.5 on Gemini Neon (High), with the agent text injected into the prompt; the Triforge agent pack last ran on 1.5.14 (a native `codebase-analyst` call answered and `architecture-reviewer` ran no shell command), and the expiry shapes were read on 1.5.0 | `agy --model "Gemini Neon (High)" -p "Respond with only: READY"` (an account without Neon: `"Gemini Helium (High)"`) |
+| Codex (`codex`) | core | ≥ 0.177.0 | 0.180.0 on `gpt-6.3-astra`: a reviewer agent and a read persona ran live; the full rows last ran on 0.171.0 with the previous pin. `--disable plugins` also run on 0.153.0 | `codex exec "Respond with only: READY"` |
+| OpenCode (`opencode`) | optional | ≥ 1.18.20, V1 line (V2 refused) | Not tested in this cycle: the probe host has V2 (2.6.7), which the lane refuses. V1 last tested on 1.18.30 | `opencode run --format json -m openrouter/z-ai/glm-5.4 "…"` |
 | Kimi Code (`kimi`) | optional | ≥ 0.33.0 | Not tested: 2.5.1 is on the probe host, whose plan refuses Kimi Code | `kimi -p "…"` |
 | Cursor (`cursor-agent`; `agent` fallback) | optional | date-versioned | 2026.11.22 | `cursor-agent -p --trust --model grok-4.7-xhigh "…"` |
-| Devin CLI (`devin`) | optional | ≥ 3000.10.31 | 3000.11.234 | `devin --model swe-2-flash-medium --respect-workspace-trust false -p "…"` |
+| Devin CLI (`devin`) | optional | ≥ 3000.10.31 | 3000.11.234; the pin also answered on 3000.18.13 outside the lane | `devin --model swe-2-flash-medium --respect-workspace-trust false -p "…"` |
 | Grok Build (`grok`) | optional | ≥ 1.0.34 | 1.0.77 for the rows that need no sign-in (GRK-01 to GRK-04, GRK-12); signed out on the probe host, so the headless rows last ran on 1.0.70 | `grok --model grok-4.7 -p "…"` |
 
 Why these floors:
@@ -22,7 +22,7 @@ Why these floors:
 - Every persona runs with Claude Code's `--safe-mode`, so `dispatch_persona` refuses a `claude` without the flag (rc 69) and prints the fix, `claude update`. The persona lane was tested on 2.1.289 and 2.1.291, and an exec persona, which runs Bash, also needs the 2.1.325 sandbox floor.
 - agy 1.1.27 adds `denied_actions` to the JSON envelope that `invoke_antigravity` reads as its completion signal.
 - Every Codex worker passes `--disable plugins`. The flag needs no higher floor: `codex exec --help` on 0.153.0 lists `--disable <FEATURE>`, and a run there stopped an enabled plugin's hook, while `-c plugins._default.enabled=false` did not (D-061, CDX-24).
-- Codex 0.166.0 is the floor because it is the minimal client of `gpt-6.2-astra`, the shipped pin, and of `gpt-6.2-sol`; both answered on 0.171.0. A role pinned to `gpt-6-astra` (the previous pin) runs from 0.153.0; `gpt-6.1-sol` answered on 0.160.0 and was refused on 0.155.1.
+- Codex 0.177.0 is the floor because it is the minimal client of `gpt-6.3-astra`, the shipped pin. A role pinned to an older model runs on an older Codex: `gpt-6.2-sol` from 0.166.0.
 - From Codex 0.169.0, `codex exec` keeps project config, project hooks and project MCP servers off in an untrusted project, even with `--dangerously-bypass-hook-trust`, and ignores a runtime `-c` trust override (CDX-04, D-076). Triforge ships no project hooks; the project tier turns Codex memories off, which a project with no trust entry skips. A project explicitly marked `untrusted` also skips the root `AGENTS.md`, so a Codex lead or worker there does not see Triforge's pointer block. The trust entry is the user's to add (R18).
 - OpenCode 1.18.20 answers subagent permission asks under `run`. On a host with OpenCode V2 the V1 lane refuses it (D-049), and every OC probe row reports `UNAVAILABLE` saying so: pin V1 with `npm i -g opencode-ai@1` (`@opencode/cli` and Homebrew Core track V2).
 - Kimi 0.33.0 is the agent-core-v2 engine with `--agent-file`.

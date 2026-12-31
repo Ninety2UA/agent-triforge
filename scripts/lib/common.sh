@@ -318,44 +318,43 @@ _agy_agents_listing() {
   _run_with_timeout 10 agy agents 2>/dev/null || true
 }
 
-# _agy_model_for_account <model> — print the model an agy call should carry.
-# The Gemini 4 families are paid-plan only (Neon, Argon and Hydrogen on Google
-# AI Pro and above, Carbon on Ultra and Enterprise), and agy refuses a model
-# the account lacks with exit 1 ("is not recognized as a known model"). So
-# for a "Gemini 4 ..." model this reads `agy models` (tab-separated slug and
-# display name, 20 s cap) and, when the listing names other models but not
-# this one, prints the first listed candidate: the same family at (High) when
-# the asked level is missing or absent, then Gemini 4 Neon, Hydrogen, Carbon
-# and Argon (newest launch first: 2026-11-18, -11-12, -11-10, -10-13), then
-# Gemini 3.8 Flash (the newest Gemini every plan runs), each
-# at the asked level and, for (XHigh), at (High) too, with a NOTE on stderr
-# (D-085). Any other model, a listing that fails or carries no model line, and
-# a listing with no candidate pass the model through unchanged: only a model
-# agy is known to refuse is replaced. Sourced into bash and zsh alike, so no
-# pattern here holds a bare parenthesis (zsh reads one as a glob group).
+# _agy_model_for_account <model> — print the model an agy call should carry, in
+# the spelling this agy lists. agy refuses a name it does not list with exit 1,
+# and its names move: 1.6 lists "Gemini Neon (High)" where 1.5 listed "Gemini 4
+# Neon (High)", and the paid families are missing on a free account. So for a
+# Gemini 4 model, in either spelling, this reads `agy models` (tab-separated
+# slug and display name, 20 s cap) and prints the listed name of the same model;
+# when the account lacks it, the first listed of the same family, then
+# _AGY_FALLBACKS in order (Helium is on every plan), each at the asked level or,
+# for (XHigh) only, at (High), with a NOTE on stderr. Any other model, a listing that fails or carries no model line, and a
+# listing with no candidate pass the model through unchanged. Sourced into bash
+# and zsh alike, so no shell pattern here holds a bare parenthesis.
+_AGY_FALLBACKS='Gemini Neon|Gemini Helium|Gemini Hydrogen|Gemini Carbon|Gemini Argon|Gemini 3.8 Flash'
 _agy_model_for_account() {
-  local M=$1 LIST="" LVL="" FAM="" C="" L="" T=""
-  case "$M" in "Gemini 4 "*) : ;; *) printf '%s\n' "$M"; return 0 ;; esac
+  local M=$1 LIST="" OUT=""
+  case "$M" in "Gemini "[0-35-9]*|"Gemini 4."*) printf '%s\n' "$M"; return 0 ;; "Gemini "*) : ;; *) printf '%s\n' "$M"; return 0 ;; esac
   command -v agy >/dev/null 2>&1 || { printf '%s\n' "$M"; return 0; }
   LIST=$(_run_with_timeout 20 agy models 2>/dev/null | awk -F'\t' 'NF >= 2 {print $2}') || LIST=""
-  if [ -z "$LIST" ] || printf '%s\n' "$LIST" | grep -qxF -- "$M"; then
-    printf '%s\n' "$M"; return 0
-  fi
-  case "$M" in *"(XHigh)") LVL=XHigh ;; *"(Low)") LVL=Low ;; *"(Medium)") LVL=Medium ;; *) LVL=High ;; esac
-  FAM=$(printf '%s\n' "$M" | sed -E 's/ [(](Low|Medium|High|XHigh)[)]$//')
-  for C in "$FAM" "Gemini 4 Neon" "Gemini 4 Hydrogen" "Gemini 4 Carbon" "Gemini 4 Argon" "Gemini 3.8 Flash"; do
-    for L in "$LVL" High; do
-      if [ "$L" = High ] && [ "$LVL" = Low -o "$LVL" = Medium ]; then continue; fi
-      T="$C ($L)"
-      [ "$T" = "$M" ] && continue
-      if printf '%s\n' "$LIST" | grep -qxF -- "$T"; then
-        echo "agy: NOTE this account's agy does not list '${M}' (Gemini 4 models need a paid Google AI plan); running '${T}' instead" >&2
-        printf '%s\n' "$T"
-        return 0
-      fi
-    done
-  done
-  printf '%s\n' "$M"
+  OUT=$(printf '%s\n' "$LIST" | awk -v m="$M" -v order="$_AGY_FALLBACKS" '
+    function canon(s) { sub(/^Gemini 4 /, "Gemini ", s); return s }
+    NF { listed[canon($0)] = $0 }
+    END {
+      fam = canon(m); level = "High"
+      if (match(fam, / \((Low|Medium|High|XHigh)\)$/)) {
+        level = substr(fam, RSTART + 2, RLENGTH - 3); fam = substr(fam, 1, RSTART - 1)
+      }
+      n = split(fam "|" order, f, "|")
+      for (i = 1; i <= n; i++) {
+        t = f[i] " (" level ")"
+        if (!(t in listed) && level == "XHigh") t = f[i] " (High)"
+        if (t in listed) { print (t == canon(m) ? "=" : "~") listed[t]; exit }
+      }
+    }') || OUT=""
+  case "$OUT" in
+    "~"*) echo "agy: NOTE this account's agy does not list '${M}'; running '${OUT#?}' instead" >&2 ;;
+    "") OUT="=$M" ;;
+  esac
+  printf '%s\n' "${OUT#?}"
 }
 
 # List known Antigravity agent names: plugin injection templates plus whatever
@@ -450,8 +449,8 @@ print('AGENT_EFFORT_B64='        + _b64(agent.get('model_reasoning_effort', ''))
 "
 }
 
-# List known Codex agent names from agents.toml (skips non-table keys like
-# max_depth that live at [agents] top-level).
+# List known Codex agent names from agents.toml (skips non-table keys
+# at [agents] top level, which a copy deployed before 4.4.0 holds).
 _list_codex_agents() {
   local AGENT_TOML=$1
   [ -z "$AGENT_TOML" ] && return

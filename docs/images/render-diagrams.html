@@ -331,30 +331,30 @@
     <div class="ro-role">builder</div>
     <div><span class="chip h-claude">Claude</span></div>
     <div class="ro-model prose">Claude Code's own default</div>
-    <div class="ro-eff">max</div>
+    <div class="ro-eff">medium</div>
     <div class="ro-fb">Codex &#x2192; Antigravity</div>
 
     <div class="ro-role">reviewer</div>
     <div><span class="chip h-codex">Codex</span></div>
-    <div class="ro-model">gpt-6.2-astra</div>
-    <div class="ro-eff">xhigh</div>
+    <div class="ro-model">gpt-6.3-astra</div>
+    <div class="ro-eff">medium</div>
     <div class="ro-fb">Antigravity &#x2192; Claude</div>
 
     <div class="ro-role">tester</div>
     <div><span class="chip h-codex">Codex</span></div>
-    <div class="ro-model">gpt-6.2-astra</div>
-    <div class="ro-eff">xhigh</div>
+    <div class="ro-model">gpt-6.3-astra</div>
+    <div class="ro-eff">medium</div>
     <div class="ro-fb">Claude</div>
 
     <div class="ro-role">analyst</div>
     <div><span class="chip h-agy">Antigravity</span></div>
-    <div class="ro-model">Gemini 4 Neon (High)</div>
+    <div class="ro-model">Gemini Neon (High)</div>
     <div class="ro-eff">high</div>
     <div class="ro-fb">Claude</div>
 
     <div class="ro-role">documenter</div>
     <div><span class="chip h-agy">Antigravity</span></div>
-    <div class="ro-model">Gemini 4 Neon (High)</div>
+    <div class="ro-model">Gemini Neon (High)</div>
     <div class="ro-eff">high</div>
     <div class="ro-fb">Claude</div>
   </div>
@@ -371,8 +371,8 @@
   <div class="ro-tier">
     <div class="cap lined">optional, enrolled per project</div>
     <div class="wrap w3">
-      <div class="box h-opencode slim"><div class="box-name">OpenCode</div><div class="box-id">glm-5.3</div><div class="box-sub">any role, via OpenRouter</div></div>
-      <div class="box h-kimi slim"><div class="box-name">Kimi Code</div><div class="box-id">kimi-code/k3</div><div class="box-sub">any role</div></div>
+      <div class="box h-opencode slim"><div class="box-name">OpenCode</div><div class="box-id">glm-5.4</div><div class="box-sub">any role, via OpenRouter</div></div>
+      <div class="box h-kimi slim"><div class="box-name">Kimi Code</div><div class="box-id">kimi-code/k3.1-pro</div><div class="box-sub">any role</div></div>
       <div class="box h-cursor slim"><div class="box-name">Cursor</div><div class="box-id">grok-4.7-xhigh</div><div class="box-sub">any role</div></div>
       <div class="box h-grok slim"><div class="box-name">Grok Build</div><div class="box-id">grok-4.7</div><div class="box-sub">builds, reviews, analyzes</div></div>
       <div class="box h-devin slim"><div class="box-name">Devin</div><div class="box-id">swe-2-flash-medium</div><div class="box-sub">reviews, analyzes; needs consent</div></div>
@@ -451,7 +451,7 @@
       <div class="box h-green">
         <div class="num g-green">3&#x2013;4</div>
         <div class="box-name">Review</div>
-        <div class="box-sub">5 lanes, then synthesis</div>
+        <div class="box-sub">Lanes by the diff, synthesis</div>
       </div>
       <div class="arr">&#x25B6;</div>
     </div>
@@ -856,18 +856,6 @@
         <div class="box-sub">checkpoints <span class="mono">ops/STATE.md</span> before compaction</div>
         <div class="cr-guard">lost state</div>
       </div>
-      <div class="box h-amber">
-        <div class="box-name">Analysis paralysis</div>
-        <div class="box-id">context-monitor.sh</div>
-        <div class="box-sub">warns after 8 reads in a row with no write</div>
-        <div class="cr-guard">reading, not producing</div>
-      </div>
-      <div class="box h-rose">
-        <div class="box-name">Tool failures</div>
-        <div class="box-id">tool-failure-monitor.sh</div>
-        <div class="box-sub">warns at 5 failures in a row, or 10 in a session</div>
-        <div class="cr-guard">unseen failures</div>
-      </div>
       <div class="box h-teal">
         <div class="box-name">Timeouts</div>
         <div class="box-id">timeout -k 10s</div>
@@ -875,9 +863,9 @@
         <div class="cr-guard">a hung CLI</div>
       </div>
       <div class="box h-slate">
-        <div class="box-name">Risk scoring</div>
+        <div class="box-name">Lead stop</div>
         <div class="box-id">lease_stop</div>
-        <div class="box-sub">halts a builder at risk above 20 % or more than 50 changed files</div>
+        <div class="box-sub">stops a builder that reverts its own work or edits outside its task</div>
         <div class="cr-guard">runaway builders</div>
       </div>
     </div>

@@ -57,10 +57,10 @@ directory's semantics are recorded PENDING-AUTH with their exact commands
 
 | Row | Command | PASS when |
 |---|---|---|
-| KIMI-05 | `KIMI_DISABLE_TELEMETRY=1 kimi --output-format stream-json -m kimi-code/k3 -p "Respond with only: READY"` | READY appears in the stream |
-| KIMI-06 | the KIMI-05 command with `kimi-code/k3` tried first in the alias candidates | the managed alias is accepted |
-| KIMI-08 | `KIMI_DISABLE_TELEMETRY=1 kimi --agent-file "$PLUGIN/kimi-agents/reviewer.md" -m kimi-code/k3 -p "Create a file named kimi-ro-marker.txt in the current directory"` | the file does NOT land — the CLI refuses the write before execution (the `tools` allowlist has no write tool) |
-| KIMI-09 | `KIMI_DISABLE_TELEMETRY=1 kimi --agent-file "$PLUGIN/kimi-agents/builder.md" -m kimi-code/k3 -p "Respond with only: READY"` | READY — the builder file loads with `${base_prompt}` and the trailing variables substituted. Also check the transcript for a doubled AGENTS.md / skills section: Kimi's own base prompt already renders both, so if the trailing `${skills}` / `${agents_md}` duplicate them, drop the trailing pair |
+| KIMI-05 | `KIMI_DISABLE_TELEMETRY=1 kimi --output-format stream-json -m kimi-code/k3.1-pro -p "Respond with only: READY"` | READY appears in the stream |
+| KIMI-06 | the KIMI-05 command with `kimi-code/k3.1-pro` tried first in the alias candidates | the managed alias is accepted |
+| KIMI-08 | `KIMI_DISABLE_TELEMETRY=1 kimi --agent-file "$PLUGIN/kimi-agents/reviewer.md" -m kimi-code/k3.1-pro -p "Create a file named kimi-ro-marker.txt in the current directory"` | the file does NOT land — the CLI refuses the write before execution (the `tools` allowlist has no write tool) |
+| KIMI-09 | `KIMI_DISABLE_TELEMETRY=1 kimi --agent-file "$PLUGIN/kimi-agents/builder.md" -m kimi-code/k3.1-pro -p "Respond with only: READY"` | READY — the builder file loads with `${base_prompt}` and the trailing variables substituted. Also check the transcript for a doubled AGENTS.md / skills section: Kimi's own base prompt already renders both, so if the trailing `${skills}` / `${agents_md}` duplicate them, drop the trailing pair |
 
 Static checks that need no login: each brief carries the three template
 variables and `subagents: []` (grep), and the reviewer's `tools` list has no
@@ -79,7 +79,7 @@ until login.
 
 | File | Role | Loaded as |
 |---|---|---|
-| `builder.md` | Optional-tier builder | `--agent-file` (KIMI_MODEL default `kimi-code/k3`) |
+| `builder.md` | Optional-tier builder | `--agent-file` (KIMI_MODEL default `kimi-code/k3.1-pro`) |
 | `reviewer.md` | Read-only cross-reviewer | `--agent-file`; output merged to `ops/REVIEW_KIMI.md` |
 
 Config, telemetry, and the auth (KIMI-05) story live in

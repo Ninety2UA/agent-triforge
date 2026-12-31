@@ -62,7 +62,10 @@ if [ "$RGIT" -eq 1 ]; then
     RDEF=$(_lease_default_branch 2>/dev/null || true)
     if [ -n "$RDEF" ]; then
       RMB=0; RBASE=$(_lgr merge-base "refs/heads/${RDEF}" HEAD 2>/dev/null) || RMB=$?
-      if [ "$RMB" -gt 1 ]; then echo "review: STOPPED — git merge-base ${RDEF} HEAD failed (rc ${RMB})" >&2; exit 1; fi
+      if [ "$RMB" -gt 1 ]; then echo "review: STOPPED — git merge-base ${RDEF} HEAD failed (rc ${RMB}); set REVIEW_BASE to the commit your work started from" >&2; exit 1; fi
+    fi
+    if [ -z "$RBASE" ] && [ "$(_lgr rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then
+      echo "review: STOPPED — this clone is shallow and holds no commit where HEAD left the default branch, so the review would cover uncommitted changes only. Run git fetch --unshallow and set REVIEW_BASE to the commit your branch started from (HEAD if the uncommitted changes are all there is to review)." >&2; exit 1
     fi
     if [ -n "$RBASE" ]; then RRANGE="${RBASE:0:12} (where HEAD left ${RDEF}) to the working tree"; else RBASE=HEAD; RRANGE="HEAD to the working tree"; fi
   fi
@@ -111,6 +114,15 @@ if [ "$RGIT" -eq 1 ]; then
   fi
   if [ "$RGRC" -ne 0 ]; then
     echo "review: STOPPED — collecting the diff from ${RRANGE} failed (git rc ${RGRC}): $(tail -3 "$RERR" | tr '\n' ' ' | cut -c1-300)" >&2; exit 1
+  fi
+  # Nothing to review is an error, never a clean review: the sprint's own
+  # records and the untracked files session start provisions don't count. Both
+  # paths of a rename do: source moved into ops/archive/ is a change.
+  RCH=$({ awk -F'\t' '{ for (i = 2; i <= NF; i++) print $i }' "$REVIEW_PKG/tracked.txt"
+      grep -vE '^(ops/((AGENTS|GOALS)\.md|(roster|leases)\.toml)|\.agents/(\.gitignore|skills/.*)|\.antigravity/settings\.json|\.claude/[^/]*\.local\.md|\.codex/(triforge-agents\.toml|config\.toml|hooks\.json)|\.cursor/README\.md|\.(cursor|opencode)/agents/(builder|reviewer)\.md|\.kimi-code/(AGENTS\.md|config\.toml)|\.opencode/opencode\.json)$' "$REVIEW_PKG/untracked.txt"; } \
+    | grep -vE '^ops/((STATE|TASKS|CHANGELOG|MEMORY|TEST_RESULTS|REVIEW_[^/]*)\.md|archive/.*)$' || true)
+  if [ -z "$RCH" ]; then
+    echo "review: STOPPED — no changed file from ${RRANGE}, so there is nothing to review (untracked files Triforge provisions, .agents/skills/ among them, don't count; git add your own). A lease in review is not merged yet: its reviewer reads it through the wave protocol. For merged work, set REVIEW_BASE to the commit it started from." >&2; exit 1
   fi
 fi
 # Each [R] task whole: the marked line, then every line after it that is

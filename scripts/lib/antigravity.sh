@@ -10,6 +10,28 @@ if [ -z "${_TRIFORGE_SCRIPTS_DIR:-}" ]; then
   return 2 2>/dev/null || exit 2
 fi
 
+# _AGY_ID_PY — the ONE place agy's level suffix is decided (Python, spliced
+# like _CURSOR_ID_PY): agy_model_at(model, effort) sets the suffix on a display
+# name; agy_split(model) gives (family, level or ""). (XHigh) exists only for
+# the families named here, in either spelling of the Gemini 4 names, and the
+# 3.1 Pro line has no (Medium).
+_AGY_ID_PY='
+import re as _agy_re
+AGY_XHIGH = ("Gemini Neon", "Gemini Helium", "Gemini Hydrogen")
+AGY_LEVELS = {"low": "Low", "medium": "Medium", "xhigh": "XHigh", "max": "XHigh"}
+def agy_split(model):
+    m = _agy_re.match(r"^(.*?)\s*\((Low|Medium|High|XHigh)\)\s*$", model)
+    return (m.group(1), m.group(2)) if m else (model, "")
+def agy_model_at(model, effort):
+    fam = agy_split(model)[0]
+    level = AGY_LEVELS.get(effort, "High")
+    if level == "XHigh" and _agy_re.sub(r"^Gemini 4 ", "Gemini ", fam) not in AGY_XHIGH:
+        level = "High"
+    if level == "Medium" and "3.1 Pro" in fam:
+        level = "Low"
+    return fam + " (" + level + ")"
+'
+
 # ---------------------------------------------------------------------------
 # Antigravity invocation
 # ---------------------------------------------------------------------------
@@ -32,16 +54,15 @@ fi
 #   raw       — neither found; warn with the available agents and run the
 #               bare prompt (no system prompt applied).
 #
-# Every constructed agy command pins the model: agy's own default changes with
-# the plan and the release (Gemini 4 Neon on paid plans since 2026-11-18, a
-# (Medium) variant before), so --model "${AGY_MODEL:-Gemini 4 Neon (High)}" is
-# mandatory on every path — the newest Gemini (D-085). Neon needs a paid
-# Google AI plan; on an account whose `agy models` lacks it, the call runs
-# the next Gemini 4 model it lists, else Gemini 3.8 Flash, at the same level
-# instead (_agy_model_for_account,
-# scripts/lib/common.sh). The "(Low)/(Medium)/(High)/(XHigh)" suffix is how agy encodes thinking
-# effort (a dedicated --effort flag exists but is rejected for display names —
-# AGY-11, KTD1), and AGY_MODEL is the override hook for the roster layer.
+# Every constructed agy command pins the model, because agy's own default
+# changes with the plan and the release: --model "${AGY_MODEL:-Gemini Neon
+# (High)}" on every path. agy 1.6 dropped the "4" from the display names it
+# accepts (`Gemini 4 Neon (High)` exits 1 there, 1.5 accepts nothing else), and
+# Neon needs a paid Google AI plan, so _agy_model_for_account
+# (scripts/lib/common.sh) turns the pin into a name this agy lists. The
+# "(Low)/(Medium)/(High)/(XHigh)" suffix is how agy encodes thinking effort (a
+# dedicated --effort flag exists but is rejected for display names, AGY-11,
+# KTD1), and AGY_MODEL is the override hook for the roster layer.
 # Every command also passes --add-dir "$PWD": agy has no --cwd and otherwise
 # runs shell commands in its own scratch dir (~/.gemini/antigravity-cli/scratch)
 # instead of the project.
@@ -99,7 +120,7 @@ invoke_antigravity() {
   local PROMPT=$2
   local OUTPUT_FILE=${3:-"${TMPDIR:-/tmp}/antigravity_output_$$_$(date +%s).txt"}
   local TIMEOUT=${4:-600}
-  local MODEL="${AGY_MODEL:-Gemini 4 Neon (High)}"
+  local MODEL="${AGY_MODEL:-Gemini Neon (High)}"
   local FULL_PROMPT=""
   local MODE=""
   local EXIT_CODE=0

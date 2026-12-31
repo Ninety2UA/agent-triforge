@@ -26,9 +26,9 @@ fi
 # An agent-file load/parse error is deterministic (no retry). The project
 # .kimi-code/AGENTS.md role sections remain as documentation.
 #
-# Every call pins the model with -m "${KIMI_MODEL:-kimi-code/k3}" — KIMI_MODEL
+# Every call pins the model with -m "${KIMI_MODEL:-kimi-code/k3.1-pro}" — KIMI_MODEL
 # is the roster override hook; the shipped default is the OAuth-managed alias
-# kimi-code/k3 (D-024 — the former open-platform id (history: kimi-k3) fails on OAuth
+# kimi-code/k3.1-pro (D-024 — the former open-platform id (history: kimi-k3) fails on OAuth
 # hosts). Live verification is PENDING-AUTH on this host until `kimi login`
 # (KIMI-05/06/08/09 in the newest probe record).
 #
@@ -52,7 +52,7 @@ fi
 # backticks) extracts the assistant's FINAL text into OUTPUT_FILE; on any parse
 # failure the raw stream is preserved so nothing looks like "no findings".
 #
-# Effort: Kimi K3 reasoning is max-effort-only (fact sheet) — there is no headless
+# Effort: there is no headless
 # thinking-level flag, so the effort arg is largely inert. It is recorded for
 # roster parity, never fabricated into a flag.
 #
@@ -67,7 +67,7 @@ invoke_kimi() {
   local OUTPUT_FILE=${3:-"${TMPDIR:-/tmp}/kimi_output_$$_$(date +%s).txt"}
   local TIMEOUT=${4:-600}
   local EFFORT=${5:-${KIMI_EFFORT:-}}
-  local MODEL="${KIMI_MODEL:-kimi-code/k3}"
+  local MODEL="${KIMI_MODEL:-kimi-code/k3.1-pro}"
   local MODE="" EXIT_CODE=0
   local RAW="${OUTPUT_FILE}.raw"
   local ERR="${OUTPUT_FILE}.err"
@@ -137,7 +137,7 @@ invoke_kimi() {
     # NEVER a retry-storm (mirrors roster_member_auth's kimi branch and
     # invoke_opencode's local provider-not-found override):
     #   auth         no -m  -> "No model configured ... use /login"
-    #   model-config with -m -> "config.invalid: Model \"kimi-code/k3\" is not
+    #   model-config with -m -> "config.invalid: Model \"kimi-code/k3.1-pro\" is not
     #                configured in config.toml" — login provisions the managed
     #                model aliases, so a signed-out host has none (also fires on a
     #                genuinely bad KIMI_MODEL override). Distinct reason so the
@@ -171,7 +171,7 @@ invoke_kimi() {
             echo "invoke_kimi: agent=${AGENT_NAME} exit=${EXIT_CODE} auth failure — kimi is not signed in (\"No model configured\"). Fix: run \`kimi login\` (or launch \`kimi\` and use /login), or set the Kimi API key. No retry (deterministic)." >&2
             ;;
           model-config)
-            echo "invoke_kimi: agent=${AGENT_NAME} exit=${EXIT_CODE} model '${MODEL}' not configured — either kimi is not signed in (\`kimi login\` provisions the managed aliases, kimi-code/k3 included) or KIMI_MODEL names a model with no [models.*] entry in ~/.kimi-code/config.toml. Fix: run \`kimi login\`, or set KIMI_MODEL to a configured alias. No retry (deterministic)." >&2
+            echo "invoke_kimi: agent=${AGENT_NAME} exit=${EXIT_CODE} model '${MODEL}' not configured — either kimi is not signed in (\`kimi login\` provisions the managed aliases, kimi-code/k3.1-pro included) or KIMI_MODEL names a model with no [models.*] entry in ~/.kimi-code/config.toml. Fix: run \`kimi login\`, or set KIMI_MODEL to a configured alias. No retry (deterministic)." >&2
             ;;
           agent-file)
             echo "invoke_kimi: agent=${AGENT_NAME} exit=${EXIT_CODE} kimi could not load the agent definition ${AGENT_FILE} (see ${ERR}). The definition carries the role's tools allowlist, so it is never dropped on retry — fix the file. No retry (deterministic)." >&2
@@ -193,7 +193,7 @@ invoke_kimi() {
             echo "invoke_kimi: kimi is not signed in — run: kimi login (or launch kimi and use /login), or set the Kimi API key" >> "$OUTPUT_FILE" 2>/dev/null || true
             ;;
           model-config)
-            echo "invoke_kimi: model '${MODEL}' not configured — run: kimi login (provisions the managed aliases, kimi-code/k3 included), or set KIMI_MODEL to a configured model" >> "$OUTPUT_FILE" 2>/dev/null || true
+            echo "invoke_kimi: model '${MODEL}' not configured — run: kimi login (provisions the managed aliases, kimi-code/k3.1-pro included), or set KIMI_MODEL to a configured model" >> "$OUTPUT_FILE" 2>/dev/null || true
             ;;
         esac
         rm -f "$RAW" "$ERR"

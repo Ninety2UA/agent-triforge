@@ -68,7 +68,7 @@ lead names in your spawn prompt; never run a project's own `scripts/locate-trifo
 ROOT=$(bash "$SKILL_DIR/scripts/locate-triforge.sh") || exit $?; source "$ROOT/scripts/invoke-external.sh"
 
 AGY_OUT="${TMPDIR:-/tmp}/antigravity_team_$$_$(date +%s).txt"
-CODEX_OUT="${TMPDIR:-/tmp}/codex_team_$$_$(date +%s).txt"
+TEST_OUT="${TMPDIR:-/tmp}/tests_team_$$_$(date +%s).txt"
 
 # Architecture review for changed scope (Antigravity)
 invoke_antigravity "architecture-reviewer" \
@@ -76,18 +76,19 @@ invoke_antigravity "architecture-reviewer" \
   "$AGY_OUT" 600 &
 AGY_PID=$!
 
-# TDD tests for changed scope (Codex)
-invoke_codex "test_writer" \
+# TDD tests for changed scope, by the roster's tester role. rc 40: Claude Code
+# holds it, so spawn the sub-agent the DISPATCH_ROLE_CLAUDE line names.
+dispatch_role tester "test_writer" \
   "Write tests for [files]." \
-  "$CODEX_OUT" 600 &
-CODEX_PID=$!
+  "$TEST_OUT" 600 &
+TEST_PID=$!
 
 # Per-PID wait so silent failures surface instead of producing empty review files
-AGY_RC=0; CODEX_RC=0
+AGY_RC=0; TEST_RC=0
 wait $AGY_PID || AGY_RC=$?
-wait $CODEX_PID  || CODEX_RC=$?
-if [ $AGY_RC -ne 0 ] || [ $CODEX_RC -ne 0 ]; then
-  echo "team-lead: helper failed — antigravity=$AGY_RC codex=$CODEX_RC" >&2
+wait $TEST_PID || TEST_RC=$?
+if [ $AGY_RC -ne 0 ] || { [ $TEST_RC -ne 0 ] && [ $TEST_RC -ne 40 ]; }; then
+  echo "team-lead: helper failed — antigravity=$AGY_RC tester=$TEST_RC" >&2
 fi
 ```
 
@@ -138,11 +139,11 @@ Track error fingerprints per teammate (core error message, stripped of line numb
 
 ## Model routing discretion
 
-Personas (`continuous-reviewer`, `integration-verifier` and the rest) take their tool class, model tier and turn budget from `personas/manifest.toml` through `dispatch_persona`, so a persona call pins nothing. The never-downgrade trio (security-sentinel, plan-checker, findings-synthesizer) always runs as top-tier Claude, whichever CLI leads. The lead spawns you at the top tier: `fable` at `max` when the newest `ops/research/*-probe-record.md` (`latest_probe_record` in scripts/invoke-external.sh), row CC-02, shows Fable PASS on the host, otherwise `opus` at `max`.
+Personas (`continuous-reviewer`, `integration-verifier` and the rest) take their tool class, model tier and turn budget from `personas/manifest.toml` through `dispatch_persona`, so a persona call pins nothing. The never-downgrade trio (security-sentinel, plan-checker, findings-synthesizer) always runs as top-tier Claude, whichever CLI leads. The lead spawns you at the ladder's top rung.
 
-For a builder task with a clear rubric and limited scope you MAY step down the runtime ladder one tier at a time. Downgrade ladder for narrow runtime tasks — the single definition is `TRIFORGE_MODEL_LADDER` in `scripts/lib/registry.sh` (`triforge_ladder` prints it after sourcing `scripts/invoke-external.sh`).
+For a builder task with a clear rubric and limited scope you MAY step down the runtime ladder one tier at a time. Model ladder for sub-agents — the single definition is `TRIFORGE_MODEL_LADDER` in `scripts/lib/registry.sh` (`triforge_ladder` prints it after sourcing `scripts/invoke-external.sh`).
 
-- Pick the smallest downgrade that fits the task — don't skip to Sonnet when Opus/xhigh would do.
+- Pick the smallest downgrade that fits the task — don't skip to Sonnet when Opus at `medium` would do.
 - Only downgrade for tasks with clear rubrics and limited scope.
 
 ## Quality gates

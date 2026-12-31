@@ -2,9 +2,9 @@
 
 The Claude Code-specific ways of running the wave. The lease and cross-review contract in the builder-pool-protocol reference is the same in every form; only the spawning mechanism differs.
 
-## Personas and the Fable override
+## Personas
 
-Personas start detached through `persona_spawn` (it runs `dispatch_persona`) in the Bash tool, not the Agent tool, and are collected with `persona_wait`, rerun while it returns 75; and the persona lane applies the spawn-time Fable override (model-routing reference) to top-tier personas itself. The one Agent-tool spawn left is the `team-lead` persona in team mode: its `model` parameter is `fable` when the newest `ops/research/*-probe-record.md` (`latest_probe_record` in `$ROOT/scripts/invoke-external.sh`), row CC-02, shows Fable PASS on the host, otherwise `opus`, at `max` effort.
+Personas start detached through `persona_spawn` (it runs `dispatch_persona`) in the Bash tool, not the Agent tool, and are collected with `persona_wait`, rerun while it returns 75. The one Agent-tool spawn left is the `team-lead` persona in team mode: its `model` parameter is `opus`, at `high` effort.
 
 ## Waiting on builders
 
@@ -19,7 +19,7 @@ The default sub-agent mode (< 5 tasks per wave) is in the core skill. The two fo
 For 5+-task waves, author the wave as a native Claude Code dynamic workflow (`ultracode:` prefix) instead of hand-dispatching each subagent. The core skill's dependency-grouping process (Steps 1–2) IS the workflow-authoring method — the wave plan translates directly:
 
 - **Stages:** each wave becomes a workflow stage — tasks within a wave run as a `parallel` group; waves chain as a `pipeline` in dependency order
-- **Integration verification:** the between-wave verification (the core skill's Step 3) runs as its own stage between parallel groups; external-CLI steps (Antigravity/Codex via `invoke_antigravity`/`invoke_codex`) dispatch as workflow steps like any other
+- **Integration verification:** the between-wave verification (the core skill's Step 3) runs as its own stage between parallel groups; external-CLI steps (a roster role via `dispatch_role`, Antigravity via `invoke_antigravity`) dispatch as workflow steps like any other
 - **Mid-run requeue:** a failed task re-enters its stage via a workflow loop with the reflection questions (the core skill's Step 3) prepended, instead of aborting the run
 - **Pinned reviewer:** give the continuous reviewer a fixed label so review work routes to the same instance across stages (1:3–4 ratio with builders)
 

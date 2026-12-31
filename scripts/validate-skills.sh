@@ -144,8 +144,8 @@
 #        to 1000); the never_downgrade set equals the personas the ladder
 #        names after "Never downgrade". The ladder and the entry rules are
 #        registry.sh's _LADDER_PY, the code dispatch_persona resolves with, so
-#        a ladder that does not parse there (its top rung naming no fallback
-#        model at its own effort, no never-downgrade list) fails here too; a
+#        a ladder that does not parse there (one rung
+#        only, no never-downgrade list) fails here too; a
 #        fixture with no ladder of its own takes the shipped tiers and skips
 #        the never-downgrade cross-check. Every persona a skill names in
 #        SKILL.md, references/ or scripts/ — `dispatch_persona <name>`,
@@ -1230,7 +1230,7 @@ def check_personas(root, dirs):
     trio = set(parsed[1]) if parsed and own else None
     if not tiers:
         new(manifest, "KTD21", "TRIFORGE_MODEL_LADDER in scripts/lib/registry.sh does not parse as rungs and a never-downgrade "
-            "list (the top rung naming its fallback model at its own effort), so dispatch_persona refuses every persona; "
+            "list, so dispatch_persona refuses every persona; "
             "no tier can be checked")
     entries = {}
     if os.path.exists(manifest):

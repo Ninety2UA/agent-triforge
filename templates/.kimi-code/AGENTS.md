@@ -35,7 +35,7 @@ Implement exactly one assigned task and nothing more. Follow the repository's
 existing conventions (naming, error handling, file layout) — match the
 surrounding code. Make the smallest change that fully satisfies the task; do not
 gold-plate or refactor unrelated code. Read a file before editing it (Kimi
-requires a prior read). Default model is `kimi-code/k3`; the roster may override
+requires a prior read). Default model is `kimi-code/k3.1-pro`; the roster may override
 it via `KIMI_MODEL` (coding alternative: `kimi-code/kimi-for-coding`).
 
 ## Reviewer role (read-only)
