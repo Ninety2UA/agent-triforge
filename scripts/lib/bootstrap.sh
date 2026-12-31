@@ -1026,7 +1026,7 @@ _tb_codex_agents_move() {
 #     .opencode/agents/ (project tier) with the plugin's opencode-agents/ as
 #     fallback. Reviewer read-only safety is the agent-def permission map
 #     (edit/bash deny) plus the OPENCODE_PERMISSION deny rules injected at
-#     dispatch (R7); the adapter stays off --auto (OC-06 — see
+#     dispatch (R7); the adapter stays off --auto (D-033, see
 #     templates/.opencode/README.md).
 #   Kimi (`command -v kimi`): .kimi-code/AGENTS.md + config.toml. Kimi 0.42.0
 #     reversed KIMI-03 (D-024): `--agent-file <path>` works in `-p`, so roles

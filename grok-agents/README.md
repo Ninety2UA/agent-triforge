@@ -144,6 +144,9 @@ LSP server off for one project.
   `sessions/` and `logs/` stay writable for the login refresh and the
   transcripts. `lease_dispatch` writes the profile again before every run, and
   row GRK-12 checks it from a scratch `GROK_HOME` without a model call.
+- On Linux `triforge-edit` adds no deny, because grok can't start or run commands
+  with one. Grok 1.0.83 and later keep every program they start from writing to
+  `~/.grok` there, and Triforge refuses a grok builder on an older version.
 
 A machine with a terminal app's agent-status hook in `~/.grok/hooks/`, such
 as Orca's `orca-status.json`, runs that hook in grok reviews too, and the

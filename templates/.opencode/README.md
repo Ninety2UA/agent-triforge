@@ -8,17 +8,16 @@ interactive/direct `opencode` use in this project. Connect the provider once
 with `opencode auth login` (or export `OPENROUTER_API_KEY`) before OpenCode
 build/review lanes can make live calls.
 
-## OC-06 caveat — deny under `--auto` is an open watch; the adapter stays off `--auto`
+## Deny rules hold; the adapter still stays off `--auto`
 
-**OC-06b (2026-09-11, opencode 1.18.30, live harness):** the deny rule was NOT honored headless even *without* `--auto`, with both the project `opencode.json` rule and `OPENCODE_PERMISSION` set — the denied `touch` executed. Neither the config denies nor the env-var denies are an enforced boundary under `opencode run`; they stay as documented intent + best-effort defense-in-depth. The reviewer's read-only posture rests on the agent-definition permission map (`edit`/`bash`/`webfetch: deny` in `opencode-agents/reviewer.md`, a different mechanism the harness does not probe) and the builder's on the lease worktree + env allowlist. Re-checked each cycle (row OC-06/OC-06b in the newest `ops/research/*-probe-record.md`).
+OpenCode enforces an explicit `deny` under `opencode run`, with and without
+`--auto` (OC-06 and OC-06b, live on 1.19.6, 2026-12-31). **The last matching
+rule wins**, so keep `"*": "allow"` first and the denies after it; a `"*"` at the
+end cancels every deny above it. Up to 4.4.0 this file said the denies were
+ignored: the probe had its two rules in that wrong order.
 
-OpenCode's docs and source (`permission/index.ts`: an explicit deny raises
-before any approval ask) say an explicit `deny` rule is **still enforced under
-`--auto`** — auto mode only changes what would otherwise ask. The probe harness
-disagrees: OC-06 on 1.18.30 (2026-09-11) still recorded the denied command
-executing under `opencode run --auto`, and two lead re-probes (one with a
-project rule, one with `OPENCODE_PERMISSION`) hung to timeout — inconclusive.
-Until the rewritten OC-06 passes twice, the posture is unchanged (ADR D-033):
+The rules are patterns on the command text, so another spelling of the same
+command can pass them. They stay a second line behind these:
 
 - **Triforge never passes `--auto`.** `invoke_opencode` composes
   `opencode run --format json -m <model> [--agent <name>] "<prompt>"` and
@@ -27,12 +26,12 @@ Until the rewritten OC-06 passes twice, the posture is unchanged (ADR D-033):
   a JSON value in the same shape as this file's `permission` block, carrying
   the same deny rules (`rm -rf`, `git push`, `sudo`), so the rules ride with
   the process even when a project has customized or removed `opencode.json`.
-- **Reviewer read-only safety is the agent-definition permission map, not this
-  file and not a CLI flag.** `opencode-agents/reviewer.md` ships
-  `mode: subagent` with `permission: { edit: deny, bash: deny, webfetch: deny }`.
-  That map — enforced without `--auto` — is what keeps the cross-reviewer from
-  mutating the tree. The denies in `opencode.json` are documentation of intent
-  plus a guard for interactive sessions; do not rely on them under automation.
+- **A reviewer is read-only twice.** `opencode-agents/reviewer.md` denies `edit`,
+  `bash` and `webfetch`, and `invoke_opencode` passes the same three denies in
+  `OPENCODE_PERMISSION` for every review. The second one is needed: given an agent
+  it can't start, OpenCode runs its default agent instead, with full rights. The
+  denies in `opencode.json` catch the listed spellings only; do not rely on them
+  alone.
 - **Builder confinement is the lease worktree + the per-adapter environment
   allowlist (R35)**, not `opencode.json` denies. The builder pool runs each
   build with `cwd` set to an isolated git worktree under `_adapter_env opencode`
