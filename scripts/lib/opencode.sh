@@ -30,15 +30,15 @@ fi
 # OUTPUT_FILE (no literal backticks in the heredoc). On any parse failure the
 # raw stream is preserved so nothing is lost.
 #
-# NEVER --auto (probe OC-06, 2026-07-17, still FAIL on 1.18.30 2026-09-11 —
-# docs and source say an explicit deny is enforced under --auto, the harness
-# disagrees, two lead re-probes hung; open watch D-033): a deny rule in
-# opencode.json did NOT survive --auto (the denied command executed), so this
-# helper never passes it. Defense-in-depth: every run also exports
+# NEVER --auto: the lanes do not need it, and without it a call no rule allows
+# is refused instead of approved (D-033). An explicit deny holds with and without
+# it (OC-06, OC-06b on 1.19.6, 2026-12-31; the last matching rule wins, and the
+# earlier FAIL rows came from a probe that put "*": "allow" after its deny).
+# Defense-in-depth: every run also exports
 # OPENCODE_PERMISSION (the same deny set as templates/.opencode/opencode.json —
-# rm -rf, git push, sudo) unless the caller set its own. Reviewer read-only
-# safety is the agent-def permission map (opencode-agents/reviewer.md denies
-# edit/bash); builder confinement is the lease worktree + _adapter_env
+# rm -rf, git push, sudo) unless the caller set its own. A reviewer
+# is read-only twice: _OPENCODE_PERMISSION_READ and the agent definition's
+# permission map (opencode-agents/reviewer.md); builder confinement is the lease worktree + _adapter_env
 # allowlist (R35), never opencode.json denies.
 #
 # Effort (probe OC-05, unproven): a non-empty effort maps to --variant <effort>
@@ -57,6 +57,12 @@ fi
 # `git -c … push`, `git -C … push`); a pattern set can never be complete —
 # the enforced boundary stays the lease worktree + the no-push git config.
 _OPENCODE_PERMISSION_DEFAULT='{"bash":{"*":"allow","rm -rf*":"deny","rm -fr*":"deny","rm -Rf*":"deny","rm -fR*":"deny","rm -r *":"deny","rm -R *":"deny","git push*":"deny","git -c * push*":"deny","git -C * push*":"deny","sudo*":"deny","command sudo*":"deny","doas *":"deny"}}'
+
+# What a reviewer or analyst run gets instead. The agent's own permission map is
+# not enough: given an agent it does not know, or one of mode "subagent",
+# `opencode run --agent` prints one line and runs its default agent, which may
+# edit files and run commands (OC-10; the shipped reviewer did until 4.4.1).
+_OPENCODE_PERMISSION_READ='{"edit":"deny","bash":"deny","webfetch":"deny"}'
 
 # OpenCode V2 guard (D-049). V2 (npm @opencode/cli, 2026-09-11) ships the same
 # `opencode` binary but does not read OPENCODE_PERMISSION, so the deny set above
@@ -213,6 +219,9 @@ invoke_opencode() {
   local MODE="" EXIT_CODE=0
   local RAW="${OUTPUT_FILE}.raw"
   local OC_PERM="${OPENCODE_PERMISSION:-$_OPENCODE_PERMISSION_DEFAULT}"
+  # A reviewer or analyst reads only, whatever the caller's environment sets and
+  # whichever agent OpenCode ends up running
+  case "$AGENT_NAME" in reviewer|analyst) OC_PERM=$_OPENCODE_PERMISSION_READ ;; esac
 
   INVOKE_FAILURE_CLASS="none"
   _INVOKE_FAILURE_REASON=""
@@ -292,7 +301,7 @@ invoke_opencode() {
 
   echo "invoke_opencode: agent=${AGENT_NAME:-<none>} mode=${MODE} model=${MODEL} effort=${EFFORT:-none}" >&2
 
-  # No --auto, ever (OC-06). Reviewer safety is the agent-def permission map.
+  # No --auto, ever (D-033).
   _run_with_timeout "${TIMEOUT}" "${_HOST_SCRUB[@]}" "${ATTEMPT[@]}" "$PROMPT" > "$RAW" 2>&1 || EXIT_CODE=$?
 
   if [ "$EXIT_CODE" -ne 0 ]; then

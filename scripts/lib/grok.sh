@@ -175,6 +175,12 @@ _GROK_MAX_TURNS=200
 # the sandbox applies, so they can't be denied (a read-denied
 # managed_config.toml stops grok at start, measured), and auth.json, sessions/
 # and logs/ stay writable for the login refresh and the transcript.
+# On Linux the profile denies none of them. A deny there takes reading too: with
+# downloads/ denied grok cannot start, with any folder denied it starts no
+# command, and a denied path that does not exist is left behind as an empty
+# read-only file. Grok 1.0.83 and later keep every program they start from
+# writing $GROK_HOME on Linux (measured on 1.0.80, 1.0.83 and 1.0.122, GRK-12);
+# with an older one there is no builder.
 _GROK_EDIT_PROFILE=triforge-edit
 _GROK_HOME_DENY=(lsp.json AGENTS.md disabled-hooks plugins installed-plugins marketplace-cache skills agents personas
                  commands workflows rules bin downloads vendor bundled memory)
@@ -323,10 +329,10 @@ if os.path.lexists(cfg):
 # file inside the worktree; $GROK_HOME a symlink (grok refuses to sandbox
 # one); no TOML parser; the user's own $GROK_HOME/sandbox.toml unparsable or
 # defining a profile of the same name (grok runs the user's copy of a name
-# both files define).
+# both files define); on Linux a grok before 1.0.83.
 _grok_sandbox_profile() {
   GSP_WT="$1" GSP_NAME="$_GROK_EDIT_PROFILE" GSP_DENY="${_GROK_HOME_DENY[*]}" python3 -c "${_PY_PRELUDE}"'
-import json, os, sys
+import json, os, re, subprocess, sys
 try:
     import tomllib
 except ImportError:
@@ -357,6 +363,15 @@ if os.path.lexists(user):
     if isinstance(u.get("profiles"), dict) and name in u["profiles"]:
         refuse("the user profile file %s defines [profiles.%s], which grok would run in place of this one" % (user, name))
 deny = [os.path.join(os.path.realpath(gh), n) for n in os.environ["GSP_DENY"].split()]
+if sys.platform.startswith("linux"):
+    try:
+        out = subprocess.run(["grok", "--version"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15).stdout
+    except (OSError, subprocess.SubprocessError):
+        out = ""
+    v = re.search(r"([0-9]+)[.]([0-9]+)[.]([0-9]+)", out)
+    if not v or tuple(map(int, v.groups())) < (1, 0, 83):
+        refuse("grok %s lets the programs it starts write to %s on Linux; 1.0.83 and later do not. Run: grok update" % (v.group(0) if v else "(version unreadable)", gh))
+    deny = []
 text = ("# Agent Triforge: this worktree only, never merged. The grok builder sandbox (R23): the workspace profile, with\n"
         "# no read or write of what a later grok run loads from GROK_HOME as code or instructions.\n"
         "[profiles.%s]\nextends = \"workspace\"\ndeny = [%s]\n" % (name, ", ".join(json.dumps(p) for p in deny)))

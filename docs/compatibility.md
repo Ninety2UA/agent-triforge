@@ -2,18 +2,18 @@
 
 # Compatibility
 
-Floors and most tested versions come from the newest capability probe record, the 2026-11 cycle, kept in the maintainer's own records. 4.4.0 moved the pins without a new full record: the Claude, agy and Codex lanes were run live on them (a builder lease, a read persona on Claude and on Codex, a Codex reviewer, an agy analyst), and the rest is covered by the static self-tests. "The current record" always means the newest `ops/research/*-probe-record.md`. A CLI the probe host could not exercise says so in its row and why. The core trio is required, and the optional tier is enrolled through `at-setup`. This baseline supersedes the September 2026 one, as that one superseded July's (D-034).
+Floors and most tested versions come from the newest capability probe record, the 2026-11 cycle, kept in the maintainer's own records. OpenCode and Cursor were last run live on Linux for 4.4.1. 4.4.0 moved the pins without a new full record: the Claude, agy and Codex lanes were run live on them (a builder lease, a read persona on Claude and on Codex, a Codex reviewer, an agy analyst), and the rest is covered by the static self-tests. "The current record" always means the newest `ops/research/*-probe-record.md`. A CLI the probe host could not exercise says so in its row and why. The core trio is required, and the optional tier is enrolled through `at-setup`. This baseline supersedes the September 2026 one, as that one superseded July's (D-034).
 
 | CLI | Tier | Floor (KTD-13) | Tested | READY probe |
 |---|---|---|---|---|
 | Claude Code (`claude`) | core | ≥ 2.1.277 (a claude worker: ≥ 2.1.325; a persona: a build with `--safe-mode`) | 2.1.358 | `claude --version` |
 | Antigravity (`agy`) | core | ≥ 1.1.27 | 1.6.5 on Gemini Neon (High), with the agent text injected into the prompt; the Triforge agent pack last ran on 1.5.14 (a native `codebase-analyst` call answered and `architecture-reviewer` ran no shell command), and the expiry shapes were read on 1.5.0 | `agy --model "Gemini Neon (High)" -p "Respond with only: READY"` (an account without Neon: `"Gemini Helium (High)"`) |
 | Codex (`codex`) | core | ≥ 0.177.0 | 0.180.0 on `gpt-6.3-astra`: a reviewer agent and a read persona ran live; the full rows last ran on 0.171.0 with the previous pin. `--disable plugins` also run on 0.153.0 | `codex exec "Respond with only: READY"` |
-| OpenCode (`opencode`) | optional | ≥ 1.18.20, V1 line (V2 refused) | Not tested in this cycle: the probe host has V2 (2.6.7), which the lane refuses. V1 last tested on 1.18.30 | `opencode run --format json -m openrouter/z-ai/glm-5.4 "…"` |
+| OpenCode (`opencode`) | optional | ≥ 1.18.20, V1 line (V2 refused) | 1.19.6 (Linux, 2026-12-31) | `opencode run --format json -m openrouter/z-ai/glm-5.4 "…"` |
 | Kimi Code (`kimi`) | optional | ≥ 0.33.0 | Not tested: 2.5.1 is on the probe host, whose plan refuses Kimi Code | `kimi -p "…"` |
-| Cursor (`cursor-agent`; `agent` fallback) | optional | date-versioned | 2026.11.22 | `cursor-agent -p --trust --model grok-4.7-xhigh "…"` |
+| Cursor (`cursor-agent`; `agent` fallback) | optional | date-versioned | 2026.12.29 (Linux) | `cursor-agent -p --trust --model grok-4.7-xhigh "…"` |
 | Devin CLI (`devin`) | optional | ≥ 3000.10.31 | 3000.11.234; the pin also answered on 3000.18.13 outside the lane | `devin --model swe-2-flash-medium --respect-workspace-trust false -p "…"` |
-| Grok Build (`grok`) | optional | ≥ 1.0.34 | 1.0.77 for the rows that need no sign-in (GRK-01 to GRK-04, GRK-12); signed out on the probe host, so the headless rows last ran on 1.0.70 | `grok --model grok-4.7 -p "…"` |
+| Grok Build (`grok`) | optional | ≥ 1.0.34 (a builder on Linux ≥ 1.0.83) | 1.0.122 on Linux for the rows that need no sign-in (GRK-01 to GRK-04, GRK-12); not signed in there, so the headless rows last ran on 1.0.70 | `grok --model grok-4.7 -p "…"` |
 
 Why these floors:
 

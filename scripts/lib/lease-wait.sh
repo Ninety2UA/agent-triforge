@@ -676,8 +676,8 @@ _CODEX_ENV_POLICY=(-c 'shell_environment_policy.inherit="all"' -c 'shell_environ
 #                denies only (_agy_lane_settings build, D-077) when agy has
 #                that flag, -p
 #   opencode     run --format json -m <model>, and --variant <effort> when an
-#                effort is set (OC-05, best effort). No --auto (OC-06: the
-#                denies do not survive it); _adapter_env opencode forwards only
+#                effort is set (OC-05, best effort). No --auto (D-033:
+#                nothing needs it); _adapter_env opencode forwards only
 #                OPENROUTER_API_KEY (KTD-14)
 #   kimi         telemetry off (R25) through env, stream-json, -m, the builder
 #                definition as --agent-file (the absolute plugin path, composed

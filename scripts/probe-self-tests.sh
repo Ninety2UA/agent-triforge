@@ -354,7 +354,7 @@ _S2_FAIL="${_S2_FAIL}$(_self_expect drycodex "$O" \
   '^No user is answering this run\. ' "record it as a 'Ruling: " \
   '^- Phase 3: .*the analyst and reviewer roles, any enrolled optional lanes, and the reviewer personas the diff calls for \(all five on a high-ceremony plan or in deep mode\)$' \
   '^- Phase 5: .*gets a delta review before completion$' '\(5\) every code or test change since the converged review.s snapshot has a delta review')"
-if printf '%s\n' "$O" | grep -q '^/goal'; then _S2_FAIL="$_S2_FAIL drycodex(a-/goal-line)"; fi
+if <<<"$O" grep -q '^/goal'; then _S2_FAIL="$_S2_FAIL drycodex(a-/goal-line)"; fi
 
 _s2_repo drypin '[lead]\ncli = "codex"\nmodel = "gpt-6-luna"\neffort = "high"\n\n'
 O=$(_s2_run drypin noop codex "probe goal" --dry-run --lead codex)
@@ -364,7 +364,7 @@ _s2_repo dryclaude
 O=$(_s2_run dryclaude noop claude "probe goal" --dry-run --lead claude)
 _S2_FAIL="${_S2_FAIL}$(_self_expect dryclaude "$O" '^launch \(Claude Code\): claude --print --permission-mode acceptEdits <the prompt' \
   '^/goal Sprint complete ONLY when' 'ONLY when the /goal checklist above' '^rc=0$' '^runs=0$')"
-if printf '%s\n' "$O" | grep -q '^\$[a-z:-]*at-ship\|^full access:\|^launch .*--model\|^launch .*--effort'; then _S2_FAIL="$_S2_FAIL dryclaude(codex-lines-or-model-flags)"; fi
+if <<<"$O" grep -q '^\$[a-z:-]*at-ship\|^full access:\|^launch .*--model\|^launch .*--effort'; then _S2_FAIL="$_S2_FAIL dryclaude(codex-lines-or-model-flags)"; fi
 
 _s2_repo claudepin '[lead]\ncli = "claude"\nmodel = "sonnet"\neffort = "high"\n\n'
 O=$(_s2_run claudepin noop claude "probe goal" --dry-run)
@@ -373,7 +373,7 @@ _S2_FAIL="${_S2_FAIL}$(_self_expect claudepin "$O" '^launch \(Claude Code\): cla
 _s2_repo nomodel '[lead]\ncli = "codex"\nmodel = ""\n\n'
 O=$(_s2_run nomodel noop codex "probe goal" --dry-run)
 _S2_FAIL="${_S2_FAIL}$(_self_expect nomodel "$O" ' background_terminal_max_timeout=900000 -c model_reasoning_effort=high <the prompt' '^rc=0$')"
-if printf '%s\n' "$O" | grep -q '^launch .* -m '; then _S2_FAIL="$_S2_FAIL nomodel(-m-flag)"; fi
+if <<<"$O" grep -q '^launch .* -m '; then _S2_FAIL="$_S2_FAIL nomodel(-m-flag)"; fi
 
 _s2_repo teamgoal
 O=$(_s2_run teamgoal noop claude "fix --team and --convergence deep parsing" --dry-run --lead codex)
@@ -440,9 +440,9 @@ while IFS='|' read -r _s2_l _s2_d _s2_want; do
   _s2_launch "$_s2_l" "$_s2_d"
   O=$(S2_COORD="$_S2/tree2/scripts/coordinate.sh" _s2_run fullaccess done claude "probe goal" --max 1)
   if [ "$_s2_want" = refuse ]; then
-    if ! printf '%s\n' "$O" | grep -q '^rc=77$' || ! printf '%s\n' "$O" | grep -q '^runs=0$'; then _S2_FA="${_S2_FA} [${_s2_l}](not-refused:$(printf '%s\n' "$O" | grep -E '^(rc|runs)=' | tr '\n' ','))"; fi
+    if ! <<<"$O" grep -q '^rc=77$' || ! <<<"$O" grep -q '^runs=0$'; then _S2_FA="${_S2_FA} [${_s2_l}](not-refused:$(printf '%s\n' "$O" | grep -E '^(rc|runs)=' | tr '\n' ','))"; fi
   else
-    if ! printf '%s\n' "$O" | grep -q '^rc=0$' || ! printf '%s\n' "$O" | grep -q '^runs=1$'; then _S2_FA="${_S2_FA} [${_s2_l}](control-refused:$(printf '%s\n' "$O" | grep -E '^(rc|runs)=' | tr '\n' ','))"; fi
+    if ! <<<"$O" grep -q '^rc=0$' || ! <<<"$O" grep -q '^runs=1$'; then _S2_FA="${_S2_FA} [${_s2_l}](control-refused:$(printf '%s\n' "$O" | grep -E '^(rc|runs)=' | tr '\n' ','))"; fi
   fi
   rm -f "$_S2/fullaccess/ops/.sprint-complete"
 done <<'S2_FA_EOF'
@@ -533,7 +533,7 @@ if [ -n "$_S2_STATE_A" ]; then
 fi
 O=$(S2_TMP="$_S2/ledgerlegacy.A" S2_NO_ROOT=1 _s2_run ledgerlegacy done claude "probe goal" --max 1)
 _S2_FAIL="${_S2_FAIL}$(_self_expect ledgerlegacy "$O" 'Sprint complete at iteration 1' '^rc=0$' '^runs=1$')"
-if printf '%s\n' "$O" | grep -q 'REFUSED\|INTEGRITY'; then _S2_FAIL="$_S2_FAIL ledgerlegacy(refused-or-integrity)"; fi
+if <<<"$O" grep -q 'REFUSED\|INTEGRITY'; then _S2_FAIL="$_S2_FAIL ledgerlegacy(refused-or-integrity)"; fi
 unset _s2_c _S2_ROOT_B _S2_STATE_A
 
 # ledgergone (round 4, B4): the ledger deleted while the lead's anchors sit
@@ -565,7 +565,7 @@ _S2_FAIL="${_S2_FAIL}$(_self_expect ledgergone-root "$O" 'INTEGRITY .*leases\.to
 rm -f "$_S2/ledgergone/.git/triforge-lease-root"
 O=$(S2_TMP="$_S2/gB" S2_NO_ROOT=1 _s2_run ledgergone done claude "probe goal" --max 1)
 _S2_FAIL="${_S2_FAIL}$(_self_expect ledgergone-wt "$O" 'the lease worktree .*[(]lease/t[)]' '^rc=44$' '^runs=0$')"
-if printf '%s\n' "$O" | grep -q 'the lease-root record'; then _S2_FAIL="$_S2_FAIL ledgergone-wt(a-record-named-after-removal)"; fi
+if <<<"$O" grep -q 'the lease-root record'; then _S2_FAIL="$_S2_FAIL ledgergone-wt(a-record-named-after-removal)"; fi
 # control: a fresh checkout under the same TMPDIR starts its session
 _s2_repo ledgerfresh
 O=$(S2_TMP="$_S2/gB" S2_NO_ROOT=1 _s2_run ledgerfresh done claude "probe goal" --max 1)
@@ -619,7 +619,7 @@ S2_ROOT="$_S2/sibx/main/leases" _s2_lead sibmain lease_create t builder >/dev/nu
 O="made:$(grep -c '^builder_cli = "claude"' "$_S2/sibmain/ops/leases.toml" 2>/dev/null || true)
 $(S2_ROOT="$_S2/sibx/review/leases" _s2_run sibrev done claude "probe goal" --max 1)"
 _S2_FAIL="${_S2_FAIL}$(_self_expect ledgersib "$O" '^made:1$' 'Sprint complete at iteration 1' '^rc=0$' '^runs=1$')"
-if printf '%s\n' "$O" | grep -q 'INTEGRITY\|REFUSED'; then _S2_FAIL="$_S2_FAIL ledgersib(refused-on-the-sibling-lease)"; fi
+if <<<"$O" grep -q 'INTEGRITY\|REFUSED'; then _S2_FAIL="$_S2_FAIL ledgersib(refused-on-the-sibling-lease)"; fi
 rm -rf "$_S2/sibmain/ops/leases.toml" "$_S2/sibmain/.git/triforge-lease-root" "$_S2/sibx/main/leases/lead"
 O=$(S2_ROOT="$_S2/sibx/main/leases" _s2_run sibmain done claude "probe goal" --max 1)
 _S2_FAIL="${_S2_FAIL}$(_self_expect ledgersib-own "$O" 'the lease worktree .*/sibx/main/leases/t [(]lease/t[)]' '^rc=44$' '^runs=0$')"
@@ -663,11 +663,11 @@ ln -s /usr "$_S2/ctxroot/lead"
 O=$(S2_ROOT="$_S2/ctxroot" _s2_run ctxcause done claude "probe goal" --max 1)
 _S2_FAIL="${_S2_FAIL}$(_self_expect ctxroot "$O" '^lease: ERROR the lease directory /usr is not a directory of this user' \
   'STOPPED before starting a session — the lease root, or a directory it sits in, is not private to you' '^rc=44$' '^runs=0$')"
-if printf '%s\n' "$O" | grep -q 'the lease root the ledger was last written under'; then _S2_FAIL="$_S2_FAIL ctxroot(named-the-ledger-root)"; fi
+if <<<"$O" grep -q 'the lease root the ledger was last written under'; then _S2_FAIL="$_S2_FAIL ctxroot(named-the-ledger-root)"; fi
 O=$(S2_ROOT=/dev/null/x _s2_run ctxcause done claude "probe goal" --max 1)
 _S2_FAIL="${_S2_FAIL}$(_self_expect ctxerror "$O" '^lease: ERROR could not set up the lease context [(]NotADirectoryError' \
   "STOPPED before starting a session — the lead's lease context can't be set up in this checkout" '^rc=44$' '^runs=0$')"
-if printf '%s\n' "$O" | grep -q 'the lease root the ledger was last written under\|not inside a git repository'; then _S2_FAIL="$_S2_FAIL ctxerror(named-another-cause)"; fi
+if <<<"$O" grep -q 'the lease root the ledger was last written under\|not inside a git repository'; then _S2_FAIL="$_S2_FAIL ctxerror(named-another-cause)"; fi
 
 # noshell: the lead host check runs before anything else (C6); no seam, no TTY
 _s2_repo noshell
@@ -676,13 +676,13 @@ _S2_FAIL="${_S2_FAIL}$(_self_expect noshell-empty "$O" 'REFUSED.*no lead host ma
 _s2_lead noshell lease_create t builder >/dev/null 2>&1 || true
 O=$(S2_NO_SEAM=1 _s2_run noshell done claude "probe goal" --max 1)
 _S2_FAIL="${_S2_FAIL}$(_self_expect noshell-ledger "$O" 'REFUSED.*no lead host markers' 'from a terminal' '^rc=45$' '^runs=0$')"
-if printf '%s\n' "$O" | grep -q 'INTEGRITY\|^rc=44$'; then _S2_FAIL="$_S2_FAIL noshell(integrity-44)"; fi
+if <<<"$O" grep -q 'INTEGRITY\|^rc=44$'; then _S2_FAIL="$_S2_FAIL noshell(integrity-44)"; fi
 
 # quota: the Fix line follows the failure reason (C7)
 _s2_repo quota
 O=$(_s2_run quota quota claude "probe goal" --max 3)
 _S2_FAIL="${_S2_FAIL}$(_self_expect quota "$O" 'class=deterministic reason=quota' '^Fix: the Claude Code quota or rate limit is reached' '^rc=69$' '^runs=1$')"
-if printf '%s\n' "$O" | grep -q '^Fix: .*\(install\|login\)'; then _S2_FAIL="$_S2_FAIL quota(install-or-login-text)"; fi
+if <<<"$O" grep -q '^Fix: .*\(install\|login\)'; then _S2_FAIL="$_S2_FAIL quota(install-or-login-text)"; fi
 
 # tail: the failure tail is a file of coordinate.sh's own, never <name>.tail
 _s2_repo tail
@@ -704,7 +704,7 @@ O=$(S2_PATH="$_S2/pybin" _s2_run stderr noop claude "probe goal" --dry-run)
 O="$O
 $(S2_PATH="$_S2/pybin" _s2_run stderr noop claude "probe goal" --dry-run --lead codex)"
 _S2_FAIL="${_S2_FAIL}$(_self_expect stderr "$O" '^launch \(Claude Code\): claude --print --permission-mode acceptEdits' '^launch \(Codex CLI\): codex exec -s danger-full-access' 'probe warning: something on stderr')"
-if printf '%s\n' "$O" | grep -q 'cannot lead\|^rc=1$'; then _S2_FAIL="$_S2_FAIL stderr(lead-row-polluted)"; fi
+if <<<"$O" grep -q 'cannot lead\|^rc=1$'; then _S2_FAIL="$_S2_FAIL stderr(lead-row-polluted)"; fi
 unset _S2_PY
 
 O=$(_s2_run dryclaude done claude "probe goal" --lead codex)
@@ -727,7 +727,7 @@ _s2_repo auth
 O=$(_s2_run auth auth claude "probe goal" --max 3)
 _S2_FAIL="${_S2_FAIL}$(_self_expect auth "$O" 'Stopped at iteration 1: the Claude Code lead failed \(exit 1, class=deterministic reason=auth\)' \
   '^Fix: not logged in: run `claude` once and /login' '^rc=69$' '^runs=1$')"
-if printf '%s\n' "$O" | grep -q '^Fix: .*install'; then _S2_FAIL="$_S2_FAIL auth(install-text)"; fi
+if <<<"$O" grep -q '^Fix: .*install'; then _S2_FAIL="$_S2_FAIL auth(install-text)"; fi
 
 # nosentinel: the sessions run out and no session created the marker: rc 75,
 # the closing lines still printed
@@ -843,13 +843,13 @@ if [ "$_S5_HAS" = yes ]; then
       printf '%s=' "$f"; _lease_parse_status "$_S5_DIR/$f.txt" 2>/dev/null | tr -d '[:space:]'; printf '\n'
     done )
   _S5_FAIL=""
-  printf '%s\n' "$_S5_OUT" | grep -q '^done=DONE$'                     || _S5_FAIL="$_S5_FAIL done"
-  printf '%s\n' "$_S5_OUT" | grep -q '^none=MISSING$'                  || _S5_FAIL="$_S5_FAIL none"
-  printf '%s\n' "$_S5_OUT" | grep -q '^blocked=BLOCKED$'               || _S5_FAIL="$_S5_FAIL blocked"
-  printf '%s\n' "$_S5_OUT" | grep -q '^concerns=DONE_WITH_CONCERNS$'   || _S5_FAIL="$_S5_FAIL concerns"
-  printf '%s\n' "$_S5_OUT" | grep -q '^needs=NEEDS_CONTEXT$'           || _S5_FAIL="$_S5_FAIL needs"
-  printf '%s\n' "$_S5_OUT" | grep -q '^decoy=MISSING$'                 || _S5_FAIL="$_S5_FAIL decoy-template-read-as-status"
-  printf '%s\n' "$_S5_OUT" | grep -q '^blocked-then-decoy=BLOCKED$'    || _S5_FAIL="$_S5_FAIL blocked-lost-to-decoy"
+  <<<"$_S5_OUT" grep -q '^done=DONE$'                     || _S5_FAIL="$_S5_FAIL done"
+  <<<"$_S5_OUT" grep -q '^none=MISSING$'                  || _S5_FAIL="$_S5_FAIL none"
+  <<<"$_S5_OUT" grep -q '^blocked=BLOCKED$'               || _S5_FAIL="$_S5_FAIL blocked"
+  <<<"$_S5_OUT" grep -q '^concerns=DONE_WITH_CONCERNS$'   || _S5_FAIL="$_S5_FAIL concerns"
+  <<<"$_S5_OUT" grep -q '^needs=NEEDS_CONTEXT$'           || _S5_FAIL="$_S5_FAIL needs"
+  <<<"$_S5_OUT" grep -q '^decoy=MISSING$'                 || _S5_FAIL="$_S5_FAIL decoy-template-read-as-status"
+  <<<"$_S5_OUT" grep -q '^blocked-then-decoy=BLOCKED$'    || _S5_FAIL="$_S5_FAIL blocked-lost-to-decoy"
   if [ -z "$_S5_FAIL" ]; then
     row "SELF-05" "claude" "_lease_parse_status reads the Status: contract line (KTD11 seam)" "PASS" "Status: DONE -> DONE; no Status line -> MISSING; Status: BLOCKED -> BLOCKED (DONE_WITH_CONCERNS / NEEDS_CONTEXT also parsed); the echoed contract template -> MISSING, and a real BLOCKED survives a later echo" "static"
   else
@@ -1054,12 +1054,12 @@ EOF
     _s7_again s7none "$_S7/fb-none.sh" s7none2
   } 2>/dev/null )
   _S7_FAIL=""
-  printf '%s\n' "$_S7_RES" | grep -q '^s7done:rc=0:state=review$'                 || _S7_FAIL="$_S7_FAIL done"
-  printf '%s\n' "$_S7_RES" | grep -q '^s7none:rc=80:state=leased$'                || _S7_FAIL="$_S7_FAIL report-missing"
-  printf '%s\n' "$_S7_RES" | grep -qE '^s7blocked:rc=[0-9]+:state=escalated$'     || _S7_FAIL="$_S7_FAIL blocked"
-  printf '%s\n' "$_S7_RES" | grep -q '^s7echo:rc=80:state=leased$'                || _S7_FAIL="$_S7_FAIL echoed-template-read-as-report"
-  printf '%s\n' "$_S7_RES" | grep -qE '^s7none2:rc=[0-9]+:state=escalated:misses=2$' || _S7_FAIL="$_S7_FAIL second-miss-not-escalated"
-  printf '%s\n' "$_S7_RES" | grep -qE '^s7stream:(rc=0:state=review|skipped-no-kimi-binary)$' || _S7_FAIL="$_S7_FAIL stream-lane-report-not-extracted"
+  <<<"$_S7_RES" grep -q '^s7done:rc=0:state=review$'                 || _S7_FAIL="$_S7_FAIL done"
+  <<<"$_S7_RES" grep -q '^s7none:rc=80:state=leased$'                || _S7_FAIL="$_S7_FAIL report-missing"
+  <<<"$_S7_RES" grep -qE '^s7blocked:rc=[0-9]+:state=escalated$'     || _S7_FAIL="$_S7_FAIL blocked"
+  <<<"$_S7_RES" grep -q '^s7echo:rc=80:state=leased$'                || _S7_FAIL="$_S7_FAIL echoed-template-read-as-report"
+  <<<"$_S7_RES" grep -qE '^s7none2:rc=[0-9]+:state=escalated:misses=2$' || _S7_FAIL="$_S7_FAIL second-miss-not-escalated"
+  <<<"$_S7_RES" grep -qE '^s7stream:(rc=0:state=review|skipped-no-kimi-binary)$' || _S7_FAIL="$_S7_FAIL stream-lane-report-not-extracted"
   # 4.3.0 dispatch contract lines (N3): no verification-only installs, no
   # discarding work in the worktree, no signals to processes the builder did
   # not start
@@ -1289,24 +1289,35 @@ _S8_N1=$(printf '%s\n' "$_S8_OUT1" | grep -c '^session-start:' || true)
 _S8_N2=$(printf '%s\n' "$_S8_OUT2" | grep -c '^session-start:' || true)
 _S8_FAIL=""
 _s8_sane() { # _s8_sane <label> <output> — the hook did not crash and no line starts with `{`
-  if printf '%s\n' "$2" | grep -q 'hook crashed'; then _S8_FAIL="$_S8_FAIL $1-hook-crashed"; fi
-  if printf '%s\n' "$2" | grep -q '^{'; then _S8_FAIL="$_S8_FAIL $1-line-starts-with-brace"; fi
+  if <<<"$2" grep -q 'hook crashed'; then _S8_FAIL="$_S8_FAIL $1-hook-crashed"; fi
+  if <<<"$2" grep -q '^{'; then _S8_FAIL="$_S8_FAIL $1-line-starts-with-brace"; fi
 }
 _s8_run() { # _s8_run <label> <project> <claude --version answer> [HOME] — one session start; output in $_O
   _O=$(_s8_start "$2" "$3" "${4:-}") || _S8_FAIL="$_S8_FAIL $1-rc-nonzero"
   _s8_sane "$1" "$_O"
 }
-_s8_has() { printf '%s\n' "$_O" | grep -q -- "$1"; }
+_s8_has() { grep -q -- "$1" <<<"$_O"; }
 # _s8_start_notimeout <project> — session start with no timeout/gtimeout on PATH and a
 # claude that never answers (sleeps 30 s): the floor probe's own watchdog must bound it.
 # A kimi stub answers -V only, so the optional-CLI probe's fallback runs under the watchdog.
+# _S8_SYS: the system commands with python3 and without a timeout binary. macOS's
+# /usr/bin and /bin are that already; Linux keeps timeout there, and an image can
+# keep python3 elsewhere, so those get a directory that links the rest.
+_S8_SYS=/usr/bin:/bin
+if (PATH=/usr/bin:/bin; command -v timeout || command -v gtimeout || ! command -v python3) >/dev/null 2>&1; then
+  mkdir -p "$_S8/sysbin"
+  ln -s /usr/bin/* /bin/* "$_S8/sysbin/" 2>/dev/null || true
+  rm -f "$_S8/sysbin/timeout" "$_S8/sysbin/gtimeout"
+  ln -sf "$(command -v python3)" "$_S8/sysbin/python3"
+  _S8_SYS="$_S8/sysbin"
+fi
 _s8_start_notimeout() {
   local B="$_S8/bin-notimeout"
   mkdir -p "$B"
   printf '#!/bin/sh\nsleep 30\n' > "$B/claude"; chmod +x "$B/claude"
   printf '#!/bin/sh\n# probe stub (SELF-08): an optional CLI that answers -V only\ncase "${1:-}" in -V) echo "kimi-probe-stub 1.2.3" ;; esac\nexit 0\n' > "$B/kimi"; chmod +x "$B/kimi"
   ln -sf "$_S8/bin/agy" "$B/agy" 2>/dev/null || true
-  ( cd "$1" && HOME="$_S8/home" CLAUDE_PLUGIN_ROOT="$REPO_ROOT" PATH="$B:/usr/bin:/bin" bash "$REPO_ROOT/hooks/handlers/session-start.sh" 2>&1 )
+  ( cd "$1" && HOME="$_S8/home" CLAUDE_PLUGIN_ROOT="$REPO_ROOT" PATH="$B:$_S8_SYS" bash "$REPO_ROOT/hooks/handlers/session-start.sh" 2>&1 )
 }
 [ "$_S8_RC1" -eq 0 ] || _S8_FAIL="$_S8_FAIL run1-rc-nonzero"
 _s8_sane run1 "$_S8_OUT1"; _s8_sane run2 "$_S8_OUT2"
@@ -1315,7 +1326,7 @@ printf '%s\n%s\n' "$_S8_OUT1" "$_S8_OUT2" | grep -q "below Triforge's floor" && 
 printf '%s\n%s\n' "$_S8_OUT1" "$_S8_OUT2" | grep -q 'Triforge 3\.x project template' && _S8_FAIL="$_S8_FAIL stale-notice-in-a-clean-project"
 # tip: the throwaway project has no ./AGENTS.md, in run 1 and again in run 2
 for _S8_TEXT in "$_S8_OUT1" "$_S8_OUT2"; do
-  printf '%s\n' "$_S8_TEXT" | grep -q '^Tip: .*pointer block.*cp ".*/templates/AGENTS\.md" \./AGENTS\.md$' || _S8_FAIL="$_S8_FAIL no-pointer-block-tip-without-AGENTS.md"
+  <<<"$_S8_TEXT" grep -q '^Tip: .*pointer block.*cp ".*/templates/AGENTS\.md" \./AGENTS\.md$' || _S8_FAIL="$_S8_FAIL no-pointer-block-tip-without-AGENTS.md"
 done
 # the 3.x template's headings (identical in every v3.* tag), without its signature line
 cat > "$_S8/skeleton.md" <<'EOF'
@@ -1461,7 +1472,7 @@ _s8_has 'is not loaded under a Claude lead: [^ ]*/above/mid/CLAUDE\.md ' || _S8_
 # into the file, no removal
 _s8_has '^WARNING: AGENTS\.md is not loaded under a Claude lead: [^ ]*/above/mid/CLAUDE\.md sits above this project, .*'"$_S8_OWN"'That file is in your home directory or above it' || _S8_FAIL="$_S8_FAIL home-CLAUDE.md-notice-without-the-project-fix"
 [ "$(printf '%s\n' "$_O" | grep -c 'is not loaded under a Claude lead: .*'"$_S8_OWN"'That file is in your home directory or above it' || true)" -eq 3 ] || _S8_FAIL="$_S8_FAIL home-or-above-notices-not-3"
-printf '%s\n' "$_O" | grep -qE 'is not loaded under a Claude lead: .*(Or add the line|remove the file)' && _S8_FAIL="$_S8_FAIL home-or-above-notice-offers-the-parent-file"
+<<<"$_O" grep -qE 'is not loaded under a Claude lead: .*(Or add the line|remove the file)' && _S8_FAIL="$_S8_FAIL home-or-above-notice-offers-the-parent-file"
 # ccd: CLAUDE_CONFIG_DIR moves the user tier out of ~/.claude (a project under HOME, its own
 # CLAUDE.md without the import; HOME's .claude/CLAUDE.md; two config homes, the second
 # importing the project's AGENTS.md)
@@ -1486,7 +1497,7 @@ for _S8_CCD in absolute relative; do
 done
 export CLAUDE_CONFIG_DIR="$_S8/ccd2"
 _s8_run ccd-import "$_S8/cch/proj" "2.1.277" "$_S8/cch"
-printf '%s\n' "$_O" | grep -qE 'does not import AGENTS\.md|is not loaded under a Claude lead' && _S8_FAIL="$_S8_FAIL ccd-import-notice-despite-the-moved-tier-import"
+<<<"$_O" grep -qE 'does not import AGENTS\.md|is not loaded under a Claude lead' && _S8_FAIL="$_S8_FAIL ccd-import-notice-despite-the-moved-tier-import"
 unset CLAUDE_CONFIG_DIR
 # instructionFiles (D-055): the notices under each mode, stubbed in this HOME's .claude/settings.json
 mkdir -p "$_S8/mh/.claude" "$_S8/mh/mid/proj" "$_S8/mh/bare" "$_S8/mh/imp" "$_S8/mh/stale"
@@ -1556,7 +1567,7 @@ for _S8_RUN in at-home above-home; do
   _s8_run "$_S8_RUN" "$_S8_D" "2.1.277" "$_S8/hh"
   [ "$(printf '%s\n' "$_O" | grep -c '^WARNING: ' || true)" -eq 1 ] || _S8_FAIL="$_S8_FAIL ${_S8_RUN}-not-one-warning"
   _s8_has '^WARNING: this session.s project directory, .* is your home directory or contains it' || _S8_FAIL="$_S8_FAIL ${_S8_RUN}-no-home-warning"
-  printf '%s\n' "$_O" | grep -qE 'does not import AGENTS\.md|is not loaded under a Claude lead|Triforge 3\.x project template|^Tip: No AGENTS\.md' && _S8_FAIL="$_S8_FAIL ${_S8_RUN}-file-advice-at-home"
+  <<<"$_O" grep -qE 'does not import AGENTS\.md|is not loaded under a Claude lead|Triforge 3\.x project template|^Tip: No AGENTS\.md' && _S8_FAIL="$_S8_FAIL ${_S8_RUN}-file-advice-at-home"
 done
 [ "$(cksum "$_S8/hh/CLAUDE.md" "$_S8/hh/CLAUDE.local.md" "$_S8/CLAUDE.md")" = "$_S8_SUMH" ] || _S8_FAIL="$_S8_FAIL at-home-files-changed"
 rm -rf "$_S8/hh" "$_S8/CLAUDE.md"
@@ -1625,7 +1636,7 @@ _s8_has '^Multi-agent framework ready\.$' || _S8_FAIL="$_S8_FAIL unset-root-orie
 # outer 25 s deadline, so a call that never returns cannot hang the gate. The
 # stub writes its pid and prints nothing.
 _S8_BOUNDED=$(sed -n -e '/^_ss_sweep() {$/,/^}$/p' -e '/^_ss_bounded() {$/,/^}$/p' "$REPO_ROOT/hooks/handlers/session-start.sh")
-printf '%s\n' "$_S8_BOUNDED" | grep -q '^_ss_bounded() {$' || _S8_FAIL="$_S8_FAIL killgrace-no-_ss_bounded-in-the-hook"
+<<<"$_S8_BOUNDED" grep -q '^_ss_bounded() {$' || _S8_FAIL="$_S8_FAIL killgrace-no-_ss_bounded-in-the-hook"
 mkdir -p "$_S8/deaf"
 printf '#!/bin/sh\n# probe stub (SELF-08): a claude that ignores SIGTERM and never answers; writes its pid to $1 (no $1: exits, the warm-up run)\n[ -n "${1:-}" ] || exit 0\necho $$ > "$1"\ntrap "" TERM\nN=0\nwhile [ "$N" -lt 150 ]; do sleep 0.2; N=$((N + 1)); done\n' > "$_S8/deaf/claude"
 chmod +x "$_S8/deaf/claude"
@@ -1837,7 +1848,7 @@ _s8_d69() { # _s8_d69 <label> <hook> <PATH> <NAME=value> <cause> — the hook in
   _s8_has "^WARNING: the instruction-file check did not finish (instruction_files_detect in .*/scripts/lib/instructions\.sh, rc 69: ${C}), so the CLAUDE\.md and 3\.x template notices may be missing this session\.\$" || _S8_FAIL="$_S8_FAIL $L-cause($(printf '%s\n' "$_O" | grep 'instruction-file check' | sed 's/^.*, rc /rc /' | cut -c1-80))"
 }
 _s8_d69 detect69-nopy "$REPO_ROOT/hooks/handlers/session-start.sh" "$_S8/bin:$_S8/nopy" S8_D69=nopy 'python3 is not on PATH'
-_s8_d69 detect69-notmp "$REPO_ROOT/hooks/handlers/session-start.sh" "$_S8/bin:$_S8/mk69:/usr/bin:/bin" TMPDIR="$_S8/shared69" 'neither timeout nor gtimeout is on PATH, and the watchdog that stands in for them found no private temp dir (TMPDIR and /tmp are shared without the sticky bit, or mktemp failed)'
+_s8_d69 detect69-notmp "$REPO_ROOT/hooks/handlers/session-start.sh" "$_S8/bin:$_S8/mk69:$_S8_SYS" TMPDIR="$_S8/shared69" 'neither timeout nor gtimeout is on PATH, and the watchdog that stands in for them found no private temp dir (TMPDIR and /tmp are shared without the sticky bit, or mktemp failed)'
 [ -z "$(ls -A "$_S8/shared69" | grep -F 'triforge-instr.' || true)" ] || _S8_FAIL="$_S8_FAIL detect69-notmp-shared-not-empty"
 _s8_d69 detect69-nolib "$_S8/libless/hooks/handlers/session-start.sh" "$_S8/bin:$PATH" S8_D69=nolib 'the library did not load'
 # pastbound (4.1): a CLAUDE.md-family row the reader stopped in at a bound
@@ -2218,7 +2229,7 @@ if [ "$_S8_RC2" -eq 0 ] && [ "$_S8_N2" -eq 0 ] && [ -z "$_S8_FAIL" ]; then
 else
   row "SELF-08" "claude" "$_S8_CAP" "FAIL" "run1 rc=${_S8_RC1} session-start: lines=${_S8_N1}; run2 rc=${_S8_RC2} lines=${_S8_N2}: $(printf '%s\n' "$_S8_OUT2" | grep '^session-start:' | head -3 | tr '\n' ' ' | _scrub | cut -c1-160); mismatch:${_S8_FAIL:- none}" "static"
 fi
-rm -rf "$_S8/proj" "$_S8/proj-degraded" "$_S8/proj-pin" "$_S8/proj-detect" "$_S8/proj-watch" "$_S8_BAD" "$_S8/home" "$_S8A" "$_S8/skeleton.md" "$_S8/template.md" "$_S8/deaf" "$_S8/vstub" "$_S8/pystub" "$_S8/pyfork" "$_S8/watch" "$_S8/bsl" "$_S8"/vg-* "$_S8/nopy" "$_S8/mk69" "$_S8/shared69" "$_S8/libless" "$_S8/pybound" "$_S8/pb"   # keep $_S8/bin (the stub agy + claude) for SELF-08b; removed there
+rm -rf "$_S8/proj" "$_S8/proj-degraded" "$_S8/proj-pin" "$_S8/proj-detect" "$_S8/proj-watch" "$_S8_BAD" "$_S8/home" "$_S8A" "$_S8/skeleton.md" "$_S8/template.md" "$_S8/deaf" "$_S8/vstub" "$_S8/pystub" "$_S8/pyfork" "$_S8/watch" "$_S8/sysbin" "$_S8/bsl" "$_S8"/vg-* "$_S8/nopy" "$_S8/mk69" "$_S8/shared69" "$_S8/libless" "$_S8/pybound" "$_S8/pb"   # keep $_S8/bin (the stub agy + claude) for SELF-08b; removed there
 
 # SELF-08b (KTD12 / R31 / CWE-59): the skills refresh touches only what it can
 # prove it wrote. Session start (CLAUDE_PLUGIN_ROOT = this checkout) on:
@@ -2304,7 +2315,7 @@ echo "old" > "$O/old-fake-skill/SKILL.md"; echo "mine" > "$O/$_S8B_USER/SKILL.md
 printf 'version=0.0.1-probe\nformat=2\nskills=old-fake-skill,%s,at-foo\ndigest old-fake-skill %s\ndigest %s %s\ndigest at-foo %s\n' "$_S8B_USER" "$(python3 "$_S8B_SYNC" digest "$O/old-fake-skill")" "$_S8B_USER" "$(printf 'forged' | shasum -a 256 | cut -d' ' -f1)" "$(python3 "$_S8B_SYNC" digest "$O/at-foo")" > "$O/.triforge-plugin-version"
 _O=$(_s8b_start "$_S8B/owned")
 [ ! -e "$O/old-fake-skill" ] || _S8B_FAIL="$_S8B_FAIL owned-retired-dir-still-present"
-printf '%s\n' "$_O" | grep -q 'retired no-longer-shipped: old-fake-skill' || _S8B_FAIL="$_S8B_FAIL owned-no-retired-notice"
+<<<"$_O" grep -q 'retired no-longer-shipped: old-fake-skill' || _S8B_FAIL="$_S8B_FAIL owned-no-retired-notice"
 [ -f "$O/$_S8B_USER/USER-MARKER.txt" ] || _S8B_FAIL="$_S8B_FAIL forged-stamp-deleted-user-dir"
 printf '%s\n' "$_O" | grep 'user-owned' | grep -q "$_S8B_USER" || _S8B_FAIL="$_S8B_FAIL owned-no-notice-for-user-dir"
 [ -f "$O/at-foo/USER-MARKER.txt" ] || _S8B_FAIL="$_S8B_FAIL owned-retired-at-foo"
@@ -2320,7 +2331,7 @@ mkdir -p "$_S8B/link/target/skills/$_S8B_USER" "$_S8B/link/proj"; echo "marker" 
 ln -s "$_S8B/link/target" "$_S8B/link/proj/.agents"; ( cd "$_S8B/link/proj" && git init -q ) >/dev/null 2>&1
 _O=$(_s8b_start "$_S8B/link/proj")
 [ -f "$_S8B/link/target/skills/$_S8B_USER/USER-MARKER.txt" ] && [ ! -e "$_S8B/link/target/skills/.triforge-plugin-version" ] && [ "$(_s8b_count "$_S8B/link/target/skills")" -eq 1 ] || _S8B_FAIL="$_S8B_FAIL symlinked-ancestor-target-written"
-printf '%s\n' "$_O" | grep -qi 'symlink' || _S8B_FAIL="$_S8B_FAIL no-symlink-notice"
+<<<"$_O" grep -qi 'symlink' || _S8B_FAIL="$_S8B_FAIL no-symlink-notice"
 # lease provisioning: a user dir in a shipped slot, and a committed .agents/skills symlink
 mkdir -p "$_S8B/wt1/.agents/skills/$_S8B_USER" "$_S8B/wt2/.agents" "$_S8B/outside"
 echo "marker" > "$_S8B/wt1/.agents/skills/$_S8B_USER/USER-MARKER.txt"; echo "marker" > "$_S8B/outside/USER-MARKER.txt"
@@ -2348,7 +2359,7 @@ done
 grep -q '^digest at-' "$C/.triforge-plugin-version" && _S8B_FAIL="$_S8B_FAIL audit-stamp-digests-an-at-skill"
 # The default run is the strict one (U23): every finding is an error.
 _S8B_VAL=$(bash "$REPO_ROOT/scripts/validate-skills.sh" "$C" 2>&1) || _S8B_FAIL="$_S8B_FAIL audit-copy-fails-strict($(printf '%s\n' "$_S8B_VAL" | grep -v '^skip:' | head -1 | _scrub | cut -c1-120))"
-printf '%s\n' "$_S8B_VAL" | grep -q "^validate-skills: ${SHIPPED_COUNT} skills OK\$" || _S8B_FAIL="$_S8B_FAIL audit-copy-summary($(printf '%s\n' "$_S8B_VAL" | tail -1 | _scrub | cut -c1-80))"
+<<<"$_S8B_VAL" grep -q "^validate-skills: ${SHIPPED_COUNT} skills OK\$" || _S8B_FAIL="$_S8B_FAIL audit-copy-summary($(printf '%s\n' "$_S8B_VAL" | tail -1 | _scrub | cut -c1-80))"
 # audit (users): a non-shipped user directory and a user at-foo directory beside the copy, both untouched and unclaimed
 U="$_S8B/users/.agents/skills"; mkdir -p "$U/my-notes" "$U/at-foo"
 echo "marker" > "$U/my-notes/USER-MARKER.txt"; echo "marker" > "$U/at-foo/USER-MARKER.txt"
@@ -2681,7 +2692,7 @@ _s21_hook_quiet() { # _s21_hook_quiet <label> <dir> — session start from <dir>
            /bin/bash "$REPO_ROOT/hooks/handlers/session-start.sh" < /dev/null 2>&1 ) || RC=$?
   printf '%s\n' "$OUT" > "$_S21/$1.hook"
   N=$(printf '%s\n' "$OUT" | grep -c '^session-start:' || true)
-  { [ "$RC" -eq 0 ] && [ "$N" -eq 0 ] && ! printf '%s\n' "$OUT" | grep -q 'hook crashed'; } \
+  { [ "$RC" -eq 0 ] && [ "$N" -eq 0 ] && ! <<<"$OUT" grep -q 'hook crashed'; } \
     || _S21_FAIL="$_S21_FAIL $1(rc=${RC},lines=${N}:$({ printf '%s\n' "$OUT" | grep -m1 '^session-start:\|hook crashed' || true; } | cut -c1-120))"
 }
 _s21_hook_quiet hook-after-setup "$_S21/proj"
@@ -2893,8 +2904,8 @@ wait "$_S21_BG" || _S21_HOOK_RC=$?
 _S21_HOOK_RC=0
 _S21_HOOK=$( cd "$_S21/proj-hl" && env -u TRIFORGE_LEASE_WORKER HOME="$_S21/home" TMPDIR="$_S21/tmp" PATH="$_S21/bin:$PATH" CLAUDE_PLUGIN_ROOT="$REPO_ROOT" GIT_CONFIG_NOSYSTEM=1 \
                /bin/bash "$REPO_ROOT/hooks/handlers/session-start.sh" < /dev/null 2>&1 ) || _S21_HOOK_RC=$?
-{ [ "$_S21_HOOK_RC" -eq 0 ] && ! printf '%s\n' "$_S21_HOOK" | grep -q 'hook crashed'; } || _S21_FAIL="$_S21_FAIL hookrt-link-rc=${_S21_HOOK_RC}"
-printf '%s\n' "$_S21_HOOK" | grep -q '^WARNING: \.claude/roster-detected\.local\.md not written: \.claude is a symlink' || _S21_FAIL="$_S21_FAIL hookrt-link-no-warning"
+{ [ "$_S21_HOOK_RC" -eq 0 ] && ! <<<"$_S21_HOOK" grep -q 'hook crashed'; } || _S21_FAIL="$_S21_FAIL hookrt-link-rc=${_S21_HOOK_RC}"
+<<<"$_S21_HOOK" grep -q '^WARNING: \.claude/roster-detected\.local\.md not written: \.claude is a symlink' || _S21_FAIL="$_S21_FAIL hookrt-link-no-warning"
 [ "$(cksum "$_S21/home/victim2.conf" "$_S21/claude-target/context-monitor.local.md" 2>/dev/null || true)" = "$_S21_SUMH" ] || _S21_FAIL="$_S21_FAIL hookrt-target-changed"
 [ "$(ls -A "$_S21/claude-target" | tr '\n' ' ')" = "context-monitor.local.md " ] || _S21_FAIL="$_S21_FAIL hookrt-wrote-into-linked-.claude($(ls -A "$_S21/claude-target" | tr '\n' ' '))"
 # home (R1): a home directory as the project, first a plain one, then one that
@@ -2924,7 +2935,7 @@ for _s21_d in h1 h2; do
   _S21_HOOK_RC=0
   _S21_HOOK=$( cd "$_S21/$_s21_d" && env -u TRIFORGE_LEASE_WORKER HOME="$_S21/$_s21_d" TMPDIR="$_S21/tmp" PATH="$_S21/bin-min:/usr/bin:/bin" CLAUDE_PLUGIN_ROOT="$REPO_ROOT" GIT_CONFIG_NOSYSTEM=1 \
                  /bin/bash "$REPO_ROOT/hooks/handlers/session-start.sh" < /dev/null 2>&1 ) || _S21_HOOK_RC=$?
-  { [ "$_S21_HOOK_RC" -eq 0 ] && ! printf '%s\n' "$_S21_HOOK" | grep -q 'hook crashed\|^session-start:' \
+  { [ "$_S21_HOOK_RC" -eq 0 ] && ! <<<"$_S21_HOOK" grep -q 'hook crashed\|^session-start:' \
     && [ "$(printf '%s\n' "$_S21_HOOK" | grep -c '^WARNING: .*home directory' || true)" -eq 1 ]; } \
     || _S21_FAIL="$_S21_FAIL home-$_s21_d-hook(rc=${_S21_HOOK_RC}:$({ printf '%s\n' "$_S21_HOOK" | grep -m1 'hook crashed\|^session-start:\|home directory' || true; } | cut -c1-100))"
   [ "$(_s21_list "$_S21/$_s21_d")" = "$_S21_LH" ] || _S21_FAIL="$_S21_FAIL home-$_s21_d-hook-wrote($(_s21_diff "$(_s21_list "$_S21/$_s21_d")" "$_S21_LH"))"
@@ -2973,8 +2984,8 @@ grep -qx 'rc=45' "$_S21/lrname.out" || _S21_FAIL="$_S21_FAIL lrname-rc($(tr '\n'
 { [ "$(grep -c '' "$_S21/lrname.err" || true)" -eq 1 ] && grep -q '^triforge_bootstrap: REFUSED .*lease root' "$_S21/lrname.err"; } || _S21_FAIL="$_S21_FAIL lrname-refusal-not-one-line"
 _S21_HOOK=$( cd "$_S21_LRN/wt" && env -u TRIFORGE_LEASE_WORKER HOME="$_S21/home" TMPDIR="$_S21/tmp" PATH="$_S21/bin:$PATH" CLAUDE_PLUGIN_ROOT="$REPO_ROOT" GIT_CONFIG_NOSYSTEM=1 \
                /bin/bash "$REPO_ROOT/hooks/handlers/session-start.sh" < /dev/null 2>/dev/null || true )
-! printf '%s\n' "$_S21_HOOK" | grep -q '^{' || _S21_FAIL="$_S21_FAIL lrname-hook-stdout-line-starts-with-brace"
-printf '%s\n' "$_S21_HOOK" | grep -q 'REFUSED .*lease root' || _S21_FAIL="$_S21_FAIL lrname-hook-no-refusal-line"
+! <<<"$_S21_HOOK" grep -q '^{' || _S21_FAIL="$_S21_FAIL lrname-hook-stdout-line-starts-with-brace"
+<<<"$_S21_HOOK" grep -q 'REFUSED .*lease root' || _S21_FAIL="$_S21_FAIL lrname-hook-no-refusal-line"
 # homecase (round 4, B1): the home directory reached by another spelling. On a
 # case-insensitive volume (macOS's default) the bootstrap and session start
 # run from the upper-case spelling of a lower-case HOME, where bash's pwd -P
@@ -2999,7 +3010,7 @@ for _s21_d in hc1 hc2; do
   _S21_HOOK_RC=0
   _S21_HOOK=$( cd "$_S21_HCP" && env -u TRIFORGE_LEASE_WORKER HOME="$_S21/$_s21_d" TMPDIR="$_S21/tmp" PATH="$_S21/bin-min:/usr/bin:/bin" CLAUDE_PLUGIN_ROOT="$REPO_ROOT" GIT_CONFIG_NOSYSTEM=1 \
                  /bin/bash "$REPO_ROOT/hooks/handlers/session-start.sh" < /dev/null 2>&1 ) || _S21_HOOK_RC=$?
-  { [ "$_S21_HOOK_RC" -eq 0 ] && ! printf '%s\n' "$_S21_HOOK" | grep -q 'hook crashed\|^session-start:' \
+  { [ "$_S21_HOOK_RC" -eq 0 ] && ! <<<"$_S21_HOOK" grep -q 'hook crashed\|^session-start:' \
     && [ "$(printf '%s\n' "$_S21_HOOK" | grep -c '^WARNING: .*home directory.*git init' || true)" -eq 1 ]; } \
     || _S21_FAIL="$_S21_FAIL homecase-$_s21_d-hook(rc=${_S21_HOOK_RC}:$({ printf '%s\n' "$_S21_HOOK" | grep -m1 'hook crashed\|^session-start:\|home directory' || true; } | cut -c1-100))"
   [ "$(_s21_list "$_S21/$_s21_d")" = "$_S21_LH" ] || _S21_FAIL="$_S21_FAIL homecase-$_s21_d-hook-wrote($(_s21_diff "$(_s21_list "$_S21/$_s21_d")" "$_S21_LH"))"
@@ -6166,7 +6177,7 @@ echo "main=$(git rev-parse main | cut -c1-12):sprint=$(git rev-parse sprint/s14 
 ')
 _S14_FAIL="${_S14_FAIL}$(_self_expect promote "$O" '^t:go=0:review$' '^unneeded:rc=0:' '^merge:rc=0:' '^attr=.*approval lead:claude via=test' '^blocked:rc=42:.*lease_approve promotion:sprint/s14 user' \
   '^leadapp:rc=1:.*user' '^userapp:rc=0:' '^scope=promotion:sprint/s14:via=test$' '^promote:rc=0:.*approved by the user.*via=test.*PROMOTED')"
-printf '%s\n' "$O" | grep -q '^blocked:rc=42:.*by hand' && _S14_FAIL="${_S14_FAIL} promote(blocked-still-says-by-hand)"
+<<<"$O" grep -q '^blocked:rc=42:.*by hand' && _S14_FAIL="${_S14_FAIL} promote(blocked-still-says-by-hand)"
 [ "$(printf '%s\n' "$O" | sed -n 's/^main=\([0-9a-f]*\):sprint=\([0-9a-f]*\)$/\1=\2/p' | awk -F= '$1 == $2 && $1 != "" { print "same" }')" = same ] || _S14_FAIL="${_S14_FAIL} promote(main-not-at-sprint)"
 _s14_repo promotecodex codex claude '\n[promotion]\nrequire_user_approval = true\n'
 ( cd "$_S14/promotecodex" && export HOME="$_S14/home" GIT_CONFIG_NOSYSTEM=1 && echo s > s.txt && git add s.txt && git commit -qm s ) >/dev/null 2>&1
@@ -6616,6 +6627,17 @@ mkdir -p "$_S14/followgit"
 printf '#!/bin/sh\n# probe wrapper (SELF-14): the real git, minus each "-X no-renames"\nn=$#\nwhile [ "$n" -gt 0 ]; do\n  a=$1; shift; n=$((n - 1))\n  if [ "$a" = -X ] && [ "$n" -gt 0 ] && [ "$1" = no-renames ]; then shift; n=$((n - 1)); continue; fi\n  set -- "$@" "$a"\ndone\nexec "%s" "$@"\n' \
   "$(command -v git)" > "$_S14/followgit/git"
 chmod +x "$_S14/followgit/git"
+# Some gits drop -X no-renames by themselves (2.47.3 does, 2.50.1 does not): there the merge
+# goes through and the scope check refuses it, as under followgit.
+_S14_GONE_L='renamed or deleted docs/hooks\.json since ed was cut'
+_S14_GONE_P="^conflict:rc=1:.*'main' renamed or deleted docs/hooks\\.json, which 'sprint/s14' edits"
+if ( mkdir -p "$_S14/norenames" && cd "$_S14/norenames" && export HOME="$_S14/home" GIT_CONFIG_NOSYSTEM=1 && git init -q -b main \
+    && git config user.email probe@triforge.local && git config user.name triforge-probe && echo a > a && git add a && git commit -qm a \
+    && git checkout -q -b edit && echo b > a && git commit -qam b && git checkout -q main && git mv a c && git commit -qm c \
+    && git merge -q --squash -X no-renames edit ) >/dev/null 2>&1; then
+  _S14_GONE_L='would also change \.claude/hooks\.json'
+  _S14_GONE_P='^conflict:rc=1:.*would also change \.claude/hooks\.json'
+fi
 
 # renamed: a merge follows no rename. sprint/s14 holds docs/hooks.json and
 # notes.txt; leases mv (docs/hooks.json to .claude/hooks.json), ed (edits
@@ -6647,7 +6669,7 @@ _self_try rnmerge lease_merge rn antigravity
 echo "rnsquash=$(git diff-tree --no-commit-id --name-only --no-renames -r HEAD | tr "\n" " ")"
 ')
 _S14_FAIL="${_S14_FAIL}$(_self_expect renamed "$O" '^mv:go=0:review$' '^ed:go=0:review$' '^rn:go=0:review$' '^mvbare:rc=42:.*\.claude/hooks\.json' '^mvapp:rc=0:' '^mvmerge:rc=0:' \
-  '^edmerge:rc=1:.*renamed or deleted docs/hooks\.json since ed was cut.*lease_reclaim ed, then lease_create ed builder' '^edfollow:rc=1:.*would also change \.claude/hooks\.json.*Lease the task again.*lease_reclaim ed, then lease_create ed builder' \
+  "^edmerge:rc=1:.*${_S14_GONE_L}"'.*lease_reclaim ed, then lease_create ed builder' '^edfollow:rc=1:.*would also change \.claude/hooks\.json.*Lease the task again.*lease_reclaim ed, then lease_create ed builder' \
   '^ed=review:head=kept:hooks=\{"v":1\}\{"v":1\}:staged=\[\]:old=gone$' '^rnmerge:rc=0:' '^rnsquash=guide\.txt notes\.txt $')"
 
 # rewound, rewoundin: the integration branch rewound past a lease's base.
@@ -6713,7 +6735,7 @@ _self_try app lease_approve promotion:sprint/s14 user
 _self_try promote lease_promote main
 echo "promoted:hooks=$(git show refs/heads/main:.claude/hooks.json):old=$(if git cat-file -e refs/heads/main:docs/hooks.json 2>/dev/null; then echo present; else echo gone; fi)"
 ')
-_S14_FAIL="${_S14_FAIL}$(_self_expect renamedpromote "$O" "^conflict:rc=1:.*'main' renamed or deleted docs/hooks\\.json, which 'sprint/s14' edits" \
+_S14_FAIL="${_S14_FAIL}$(_self_expect renamedpromote "$O" "$_S14_GONE_P" \
   '^conflict:main=kept:on=refs/heads/sprint/s14:merging=no:dirty=\[\]$' '^follow:rc=1:.*would also change \.claude/hooks\.json' \
   '^follow:main=kept:on=refs/heads/sprint/s14:merging=no:dirty=\[\]$' '^recovered:rc=42:.*\.claude/hooks\.json' '^app:rc=0:' \
   "^promote:rc=0:.*PROMOTED 'sprint/s14' -> 'main'" '^promoted:hooks=\{"v":2\}:old=gone$')"
@@ -6836,7 +6858,7 @@ echo "note:$(grep -c "lead note" README.md || true)/$(git show HEAD:README.md 2>
     "^race:rc=44:.*INTEGRITY — after the squash commit refs/heads/sprint/s14 is at ${_S14_X:-none} and HEAD at ${_S14_X:-none}, not a commit of tree [0-9a-f]{12} whose only parent is ${_S14_H:-none}, the head the squash went onto" \
     '^race:rc=44:.*Nothing was recorded: t stays in review with its worktree' '^race:rc=44:.*put the branch back \(git reset --merge [0-9a-f]{40}, in this checkout: it drops the squash.s changes, keeps your unstaged edits' \
     '^after:state=review:mc=\[\]:isha=kept:wt=kept:ledger=unchanged$' '^note:1/0:unstaged=\[README\.md \]$')"
-  printf '%s\n' "$O" | grep -q '^race:rc=44:.*reset --hard' && _S14_FAIL="${_S14_FAIL} ${_s14_c}(race-says-reset-hard)"
+  <<<"$O" grep -q '^race:rc=44:.*reset --hard' && _S14_FAIL="${_S14_FAIL} ${_s14_c}(race-says-reset-hard)"
   if [ "$_s14_c" = racemergetree ]; then
     _S14_FAIL="${_S14_FAIL}$(_self_expect "$_s14_c" "$O" '^rerun:rc=0:' '^rerun:state=merged:parent=head:feature=1$')"
   else
@@ -6875,8 +6897,8 @@ _S14_FAIL="${_S14_FAIL}$(_self_expect racemergehead "$O" '^t:go=0:review$' \
   "^race:rc=1:.*if not, put the branch back \\(git reset --keep ${_S14_H:-none}, in this checkout: it keeps your uncommitted edits, and refuses if one of them touches a file that commit changed\\) and rerun" \
   '^after:state=review:mc=\[\]:head=worker:staged=\[\]:ledger=unchanged$' "^rerun:rc=44:.*integration branch 'sprint/s14' moved since the lead's last merge" \
   '^rerun2:rc=0:' '^kept:state=merged:worker=gone:note=1/0:unstaged=\[README\.md \]$')"
-printf '%s\n' "$O" | grep -q '^race:rc=1:.*Lease the task again' && _S14_FAIL="${_S14_FAIL} racemergehead(race-still-says-lease-the-task-again)"
-printf '%s\n' "$O" | grep -q '^race:rc=1:.*reset --hard' && _S14_FAIL="${_S14_FAIL} racemergehead(race-says-reset-hard)"
+<<<"$O" grep -q '^race:rc=1:.*Lease the task again' && _S14_FAIL="${_S14_FAIL} racemergehead(race-still-says-lease-the-task-again)"
+<<<"$O" grep -q '^race:rc=1:.*reset --hard' && _S14_FAIL="${_S14_FAIL} racemergehead(race-says-reset-hard)"
 
 _S14_CAP="ledger approvals: lead_cli + reviewer class per row; a protected change (base to snapshot) merges only with a lead or user merge approval bound to the snapshot, the lead's own CLI's build routed to the user; a protected or require_user_approval promotion needs the user's approval bound to the tree and the branch it goes into (the default branch, or the target named, which the integrity check then watches until the promotion into it), voided by a later merge or a move of that branch; every approval records its origin; a merge applies exactly the lease's diff (its base an ancestor of the integration head) and a merge or promotion changes only the paths its protected scan listed (rename detection off, the merged tree held to the scan) and records only the result it verified (KTD2-KTD4, KTD18, R5, R6, R32, R33)"
 if [ -z "$_S14_FAIL" ]; then
@@ -7088,7 +7110,7 @@ _S15_FAIL="${_S15_FAIL}$(_self_expect refuse "$_S15_RF" "${_S15_PATS[@]}" '^stat
 [ "$(printf '%s\n' "$_S15_RF" | grep -c '^from-root:rc=45:named=1$' || true)" -eq 2 ] || _S15_FAIL="$_S15_FAIL refuse(from-lease-root-or-worktree-not-refused)"
 # negative control: with _lead_only a no-op, the same marker call carves a lease
 _S15_RNEG=$(_s15_lead "$_S15/rf" "$_S15/fb-nested.sh" '_lead_only() { return 0; }; R=0; (export TRIFORGE_LEASE_WORKER=builder; lease_create rneg builder >/dev/null 2>&1) || R=$?; echo "rneg:rc=$R"')
-printf '%s\n' "$_S15_RNEG" | grep -qx 'rneg:rc=0' || _S15_FAIL="$_S15_FAIL refuse-negative-control(guard-off-still-refused:$(printf '%s' "$_S15_RNEG" | tr '\n' ' ' | cut -c1-80))"
+<<<"$_S15_RNEG" grep -qx 'rneg:rc=0' || _S15_FAIL="$_S15_FAIL refuse-negative-control(guard-off-still-refused:$(printf '%s' "$_S15_RNEG" | tr '\n' ' ' | cut -c1-80))"
 
 # squash: provisioned copies stay out; tracked .agents/ and .claude/ edits merge and are protected
 printf '#!/bin/sh\necho feature > feature.txt\necho edited >> .agents/skills/my-skill/SKILL.md\necho edited >> .claude/commands/my-command.md\necho "Status: DONE"\n' > "$_S15/fb-edit.sh"
@@ -7175,7 +7197,7 @@ for _s15_v in same edited linked; do
     case "$_S15_CX" in
       "{"*) _S15_FAIL="$_S15_FAIL codexhook(${_s15_v}-stdout-starts-with-brace)" ;;
     esac
-    printf '%s\n' "$_S15_CX" | grep -qx 'hook-rc=0' || _S15_FAIL="$_S15_FAIL codexhook(${_s15_v}-hook-rc-not-0)"
+    <<<"$_S15_CX" grep -qx 'hook-rc=0' || _S15_FAIL="$_S15_FAIL codexhook(${_s15_v}-hook-rc-not-0)"
     case "$_s15_v/$_s15_run" in
       same/1)   { [ "$_S15_CXN" -eq 1 ] && cmp -s "$_S15/cx-same/proj/.codex/hooks.json" "$REPO_ROOT/templates/.codex/hooks.json"; } \
                   || _S15_FAIL="$_S15_FAIL codexhook(unchanged-3.x-copy-not-replaced-once:notices=${_S15_CXN})" ;;
@@ -7349,11 +7371,11 @@ _s18_lead() {
     eval "$2"
   } ) 2>&1
 }
-_s18_expect() { # _s18_expect <case> <output> <pattern...> — every pattern (ERE) must appear
+_s18_expect() { # _s18_expect <case> <output> <pattern...> — every pattern (ERE) must appear; no pipe into grep -q (see _self_expect): it failed objcopy once
   local C=$1 O=$2 P
   shift 2
   for P in "$@"; do
-    printf '%s\n' "$O" | grep -qE -- "$P" || _S18_FAIL="${_S18_FAIL} ${C}(no:${P})"
+    grep -qE -- "$P" <<<"$O" || _S18_FAIL="${_S18_FAIL} ${C}(no:${P})"
   done
 }
 _s18_builder() { cat > "$_S18/$1/fb.sh"; chmod +x "$_S18/$1/fb.sh"; }
@@ -7420,7 +7442,7 @@ EOF
 O=$(_s18_lead commit '_s18_go t; _s18_try collect lease_collect t; echo "bc=$(_ledger_get t builder_commits | cut -c1-7)"; _s18_try pin lease_pin_reviewer t codex; _s18_try merge lease_merge t codex; echo "state=$(_ledger_get t state)"')
 _S18_BC=$(printf '%s\n' "$O" | sed -n 's/^bc=//p')
 _s18_expect commit "$O" 'collect-rc=0' 'merge-rc=1' '^state=review$' 'commits the builder made itself'
-[ -n "$_S18_BC" ] && printf '%s\n' "$O" | grep -q "REFUSED.*${_S18_BC}" || _S18_FAIL="$_S18_FAIL commit(refusal-does-not-name:${_S18_BC:-none})"
+[ -n "$_S18_BC" ] && <<<"$O" grep -q "REFUSED.*${_S18_BC}" || _S18_FAIL="$_S18_FAIL commit(refusal-does-not-name:${_S18_BC:-none})"
 
 # ops
 _s18_setup ops
@@ -7542,7 +7564,7 @@ echo "Status: DONE"
 EOF
 O=$(_s18_lead copytamper '_s18_go t; _s18_try collect lease_collect t')
 _s18_expect copytamper "$O" 'collect-rc=44' '\.git/hooks/ changed \(the lead copy also changed, so it was NOT restored'
-printf '%s\n' "$O" | grep -q 'hooks/ changed (restored' && _S18_FAIL="$_S18_FAIL copytamper(restored-from-the-tampered-copy)"
+<<<"$O" grep -q 'hooks/ changed (restored' && _S18_FAIL="$_S18_FAIL copytamper(restored-from-the-tampered-copy)"
 [ -e "$_S18/copytamper/repo/.git/hooks/pre-commit" ] || _S18_FAIL="$_S18_FAIL copytamper(planted-hook-gone)"
 
 # legit (#3: the lead's own change is saved, and putting it back + rebaseline resumes)
@@ -7587,7 +7609,7 @@ _s18_setup onmain
 _s18_clean onmain
 O=$(_s18_lead onmain 'git checkout -q main; _s18_try create-a lease_create a builder; echo "ib=[$(_ledger_get @baseline integration_branch)]"; git checkout -q -b sprint/two; _s18_go b; _s18_try collect lease_collect b; _s18_try pin lease_pin_reviewer b codex; _s18_try merge lease_merge b codex')
 _s18_expect onmain "$O" 'create-a-rc=0' '^ib=\[\]$' 'collect-rc=0' 'merge-rc=0'
-printf '%s\n' "$O" | grep -q -- '-rc=44' && _S18_FAIL="$_S18_FAIL onmain(an-rc-44:$(printf '%s\n' "$O" | grep -- '-rc=44' | tr '\n' ' '))"
+<<<"$O" grep -q -- '-rc=44' && _S18_FAIL="$_S18_FAIL onmain(an-rc-44:$(printf '%s\n' "$O" | grep -- '-rc=44' | tr '\n' ' '))"
 
 # leadcommit (the integration branch moved since the lead's last merge)
 _s18_setup leadcommit
@@ -7881,7 +7903,7 @@ _s18_expect objcross "$O" 'collect-rc=0' 'rebaseline-rc=0' 'merge-rc=1' "^lease_
   "^lease_promote: REFUSED — [0-9a-f]{12} and [0-9a-f]{12} have 2 merge bases \\([0-9a-f ]*$(printf '%s' "$_S18_XP" | cut -d' ' -f1)" \
   "^lease_promote: REFUSED — .* have 2 merge bases \\([0-9a-f ]*$(printf '%s' "$_S18_XP" | cut -d' ' -f2)" "merge it into 'sprint/s18' in this checkout \\(git merge refs/heads/main, the full ref" \
   '^main-moved=no on=sprint/s18$' 'rebaseline3-rc=0' 'repromote-rc=0' '^promoted=\[feature\] on=main$'
-printf '%s\n' "$O" | grep -qE 'INTEGRITY|Inspect it \(git fsck|puts the lease back in review|repair the store|^state=escalated' \
+<<<"$O" grep -qE 'INTEGRITY|Inspect it \(git fsck|puts the lease back in review|repair the store|^state=escalated' \
   && _S18_FAIL="$_S18_FAIL objcross(object-store-repair-advice:$(printf '%s\n' "$O" | grep -E 'INTEGRITY|^state=' | tr '\n' '|' | cut -c1-200))"
 
 # perref: an exec persona's --at ref:<name> never follows a ref that shadows
@@ -7958,10 +7980,10 @@ _s18_graph "$S" "$T" "$(git ls-tree "$T" | grep -v AGENTS.md | git mktree)" || e
 echo "graph-diff=[$(git diff --name-only "$(_ledger_get t base_sha)" "$S" | tr "\n" " ")]"
 _s18_try merge lease_merge t codex; echo "state=$(_ledger_get t state) agents=[$(git show HEAD:AGENTS.md 2>/dev/null)]"')
 _s18_expect objgraph "$O" 'collect-rc=0' 'merge-rc=42' 'touches protected paths.*AGENTS\.md' '^state=review agents=\[\]$'
-printf '%s\n' "$O" | grep -q '^graph-failed$' && _S18_FAIL="$_S18_FAIL objgraph(commit-graph-not-written-or-patched)"
+<<<"$O" grep -q '^graph-failed$' && _S18_FAIL="$_S18_FAIL objgraph(commit-graph-not-written-or-patched)"
 # a git whose diff takes no tree from the graph has no such attack: noted, not failed
 _S18_GRAPH="a commit-graph naming a decoy tree for the snapshot (plain git diff sees the decoy) -> lease_merge still scans AGENTS.md -> 42"
-printf '%s\n' "$O" | grep -q '^graph-diff=\[feature\.txt \]$' \
+<<<"$O" grep -q '^graph-diff=\[feature\.txt \]$' \
   || _S18_GRAPH="a commit-graph naming a decoy tree for the snapshot -> lease_merge 42 (this git's own diff did not read the graph's tree either)"
 
 # homerepo: a home directory is no project. The case's HOME is a dotfiles
@@ -10092,7 +10114,8 @@ rm -rf "$_S24"
 #              server shadowed), and a user hook in the edit class, which
 #              writes the profile
 #   profile    _grok_sandbox_profile: [profiles.triforge-edit] extends
-#              workspace and denies exactly the 17 literal GROK_HOME paths
+#              workspace and denies exactly the 17 literal GROK_HOME paths (none
+#              on Linux, where a grok before 1.0.83 is refused)
 #              (by the home's real path; config.toml not among them);
 #              refused, nothing written: a user sandbox.toml that defines the
 #              same profile, and a .grok/sandbox.toml symlinked outside
@@ -10217,6 +10240,7 @@ mkdir -p "$_S25/bin" "$_S25/tmp" "$_S25/log" "$_S25/home/.claude/plugins" "$_S25
 # symlinked directory (/var on macOS), and the cases match their output
 # against this spelling.
 _S25=$(cd "$_S25" && pwd -P)
+if [ "$(uname -s)" = Linux ]; then _S25_DN=0; _S25_OLD='^profile-old:rc=1:written=no:named=1$'; else _S25_DN=17; _S25_OLD='^profile-old:rc=0:written=yes:named=0$'; fi
 cat > "$_S25/bin/grok" <<'EOF'
 #!/bin/sh
 # SELF-25 grok stub
@@ -10263,7 +10287,7 @@ if [ "$1" = inspect ]; then
   printf '{"configSources":{"layers":[%s]},%s%s"mcpServers":[%s]}\n' "$OV" "$HK" "$PL" "$MS"
   exit 0
 fi
-if [ "$1" = --version ]; then echo "grok 1.0.34 (stub)"; exit 0; fi
+if [ "$1" = --version ]; then echo "grok ${S25_VER:-1.0.122} (stub)"; exit 0; fi
 echo run >> "$D/log/runs"
 : > "$D/log/$W.argv"
 env > "$D/log/$W.env"
@@ -10420,7 +10444,7 @@ O=$( cd "$_S25/repo" && export HOME="$_S25/home" GIT_CONFIG_NOSYSTEM=1 PATH="$_S
     echo "${K}:collect=${RC}:$(_ledger_get "$K" state 2>/dev/null):report=$(_ledger_get "$K" report_status 2>/dev/null):named=$(grep -c "ended with ${T##*:}, not end_turn" "$OUT" 2>/dev/null || true)"
   done
   rm -f "$_S25/mode" )
-_S25_FAIL="${_S25_FAIL}$(_self_expect builder "$O" '^s25b:cfg=1/2/1:inspect=2:prov=yes[+]sbx:sbx=17:sandbox=triforge-edit:write=3:deny=MCPTool[(][*][)][+]mcp__[*][+]:brief=builder:collect=0:review:snap-built=1:snap-cfg=0$')"
+_S25_FAIL="${_S25_FAIL}$(_self_expect builder "$O" '^s25b:cfg=1/2/1:inspect=2:prov=yes[+]sbx:sbx='"$_S25_DN"':sandbox=triforge-edit:write=3:deny=MCPTool[(][*][)][+]mcp__[*][+]:brief=builder:collect=0:review:snap-built=1:snap-cfg=0$')"
 _S25_FAIL="${_S25_FAIL}$(_self_expect reviewer "$O" '^s25r:cfg=1/2/1:inspect=2:prov=yes:sbx=0:sandbox=read-only:write=0:deny=Edit[+]Write[+]Bash[+]MCPTool[(][*][)][+]mcp__[*][+]:brief=reviewer:collect=0:review:snap-built=0:snap-cfg=0$')"
 _S25_FAIL="${_S25_FAIL}$(_self_expect stop "$O" '^s25m:collect=80:leased:report=MISSING:named=1$' '^s25n:collect=80:leased:report=MISSING:named=1$' '^s25t:collect=80:leased:report=MISSING:named=1$')"
 
@@ -10568,24 +10592,28 @@ ln -s "$_S25/outside/s25-sbx.toml" "$_S25/pf-link/.grok/sandbox.toml"
 O=$( export PATH="$_S25_PATH" HOME="$_S25/home" TMPDIR="$_S25/tmp" && source "${_SELF_DIR}/invoke-external.sh" >/dev/null 2>&1 || { echo "load-failed"; exit 0; }
   R=0; _grok_sandbox_profile "$_S25/pf" > "$_S25/pf.warn" 2>&1 || R=$?
   echo "profile-file:rc=${R}:$(S25_F="$_S25/pf/.grok/sandbox.toml" S25_H="$(cd "$_S25/home" && pwd -P)/.grok" python3 -c '
-import os
+import os, sys
 try:
     import tomllib
 except ImportError:
     import tomli as tomllib
 p = tomllib.loads(open(os.environ["S25_F"]).read()).get("profiles", {})
 e = p.get("triforge-edit", {})
-want = {os.path.join(os.environ["S25_H"], n) for n in "lsp.json AGENTS.md disabled-hooks plugins installed-plugins marketplace-cache skills agents personas commands workflows rules bin downloads vendor bundled memory".split()}
+want = {os.path.join(os.environ["S25_H"], n) for n in ("" if sys.platform.startswith("linux") else "lsp.json AGENTS.md disabled-hooks plugins installed-plugins marketplace-cache skills agents personas commands workflows rules bin downloads vendor bundled memory").split()}
 d = e.get("deny") or []
 print("profiles=%d:extends=%s:deny=%d:exact=%s:config=%d" % (len(p), e.get("extends"), len(d), "yes" if set(d) == want else "no", sum(1 for x in d if x.endswith("config.toml"))))
 ' 2>&1 | tr '\n' ' ')"
+  # Linux: a grok that does not guard its own home gets no builder, nothing written
+  mkdir -p "$_S25/pf3"
+  R=0; ( export S25_VER=1.0.80; _grok_sandbox_profile "$_S25/pf3" ) > "$_S25/pf3.warn" 2>&1 || R=$?
+  echo "profile-old:rc=${R}:written=$( [ -e "$_S25/pf3/.grok" ] && echo yes || echo no):named=$(grep -c 'Run: grok update' "$_S25/pf3.warn" || true)"
   export GROK_HOME="$_S25/pf-dup/.grok"
   R=0; _grok_sandbox_profile "$_S25/pf2" > "$_S25/pf2.warn" 2>&1 || R=$?
   unset GROK_HOME
   echo "profile-dup:rc=${R}:written=$( [ -e "$_S25/pf2/.grok" ] && echo yes || echo no):named=$(grep -cF 'defines [profiles.triforge-edit]' "$_S25/pf2.warn" || true)"
   R=0; _grok_sandbox_profile "$_S25/pf-link" > "$_S25/pfl.warn" 2>&1 || R=$?
   echo "profile-link:rc=${R}:outside=$( [ -e "$_S25/outside/s25-sbx.toml" ] && echo yes || echo no):named=$(grep -cF 'sandbox.toml: a symlink' "$_S25/pfl.warn" || true)" )
-_S25_FAIL="${_S25_FAIL}$(_self_expect profile "$O" '^profile-file:rc=0:profiles=1:extends=workspace:deny=17:exact=yes:config=0 $' '^profile-dup:rc=1:written=no:named=1$' '^profile-link:rc=1:outside=no:named=1$')"
+_S25_FAIL="${_S25_FAIL}$(_self_expect profile "$O" '^profile-file:rc=0:profiles=1:extends=workspace:deny='"$_S25_DN"':exact=yes:config=0 $' "$_S25_OLD" '^profile-dup:rc=1:written=no:named=1$' '^profile-link:rc=1:outside=no:named=1$')"
 
 # grok's roles: builder, reviewer and analyst; a tester or documenter chain
 # naming grok fails at roster load
@@ -12043,7 +12071,7 @@ rc=$R
 seen=$(if [ -f "$_S22/ss.seen" ]; then grep -c '' "$_S22/ss.seen" || true; else echo missing; fi)
 left=$(find "$_S22/tss" "$_S22/ss/.claude" -maxdepth 1 -name 'triforge-session-start.*' 2>/dev/null | wc -l | tr -d ' ')"
 _S22_FAIL="${_S22_FAIL}$(_self_expect sharedss "$O" '^Roster: core trio' '^rc=0$' '^seen=0$' '^left=0$')"
-if printf '%s\n' "$O" | grep -q 'hook crashed\|^{'; then _S22_FAIL="$_S22_FAIL sharedss(crash-or-brace)"; fi
+if <<<"$O" grep -q 'hook crashed\|^{'; then _S22_FAIL="$_S22_FAIL sharedss(crash-or-brace)"; fi
 
 # sharedclaude (round 5, G2): the same 0777 TMPDIR, and the project's .claude
 # group-writable (0775, no sticky bit), so another group member could rename
@@ -12061,7 +12089,7 @@ rc=$R
 seen=$(if [ -f "$_S22/sc.seen" ]; then grep -c '' "$_S22/sc.seen" || true; else echo missing; fi)
 left=$(find "$_S22/tss" "$_S22/sc/.claude" -maxdepth 1 -name 'triforge-session-start.*' 2>/dev/null | wc -l | tr -d ' ')"
 _S22_FAIL="${_S22_FAIL}$(_self_expect sharedclaude "$O" '^WARNING: the Triforge helper was not loaded \(no private temp dir: .*sc/\.claude' '^rc=0$' '^seen=0$' '^left=0$')"
-if printf '%s\n' "$O" | grep -q 'hook crashed\|^{'; then _S22_FAIL="$_S22_FAIL sharedclaude(crash-or-brace)"; fi
+if <<<"$O" grep -q 'hook crashed\|^{'; then _S22_FAIL="$_S22_FAIL sharedclaude(crash-or-brace)"; fi
 
 # fifoledger (round 5, G3): an established ledger replaced by a FIFO. The next
 # lead helper (lease_create, lead codex through the SELF seam) returns within
@@ -12737,7 +12765,7 @@ _S16_FAIL="${_S16_FAIL}$(_self_expect A-egress "$O" \
   '^eg-both:counts=rc 0 egress 4 home 5 xai 1$' \
   '^eg-chain:egress: OpenCode sends the prompts and code to Zhipu / Z\.ai, through OpenRouter \(which also sees the traffic\)$' \
   '^eg-chain:counts=rc 0 egress 4 home 4 xai 0$')"
-if printf '%s\n' "$O" | grep -q '^eg-both:.*\(Moonshot\|Kimi\)'; then _S16_FAIL="$_S16_FAIL A-egress(a-declined-member-listed)"; fi
+if <<<"$O" grep -q '^eg-both:.*\(Moonshot\|Kimi\)'; then _S16_FAIL="$_S16_FAIL A-egress(a-declined-member-listed)"; fi
 
 # trust
 mkdir -p "$_S16A/tr/proj" "$_S16A/tr/h-none" "$_S16A/tr/h-other/.codex" "$_S16A/tr/h-path/.codex" "$_S16A/tr/h-untr/.codex" "$_S16A/tr/h-bad/.codex" \
@@ -13071,7 +13099,7 @@ _s16b_sum() { # _s16b_sum <file>... — cksum of each, "absent" for a missing on
   done
 }
 _s16b_not() { # _s16b_not <case> <output> <ERE> — " <case>(has:<ERE>)" when the output matches
-  if printf '%s\n' "$2" | grep -qE -- "$3"; then printf ' %s(has:%s)' "$1" "$3"; fi
+  if <<<"$2" grep -qE -- "$3"; then printf ' %s(has:%s)' "$1" "$3"; fi
 }
 _s16b_same() { # _s16b_same <case> <before> <after> — " <case>(changed)" when they differ
   if [ "$2" != "$3" ]; then printf ' %s(changed)' "$1"; fi
@@ -14279,8 +14307,8 @@ _s16b_capok() { # _s16b_capok <case> <project> — a control just under its boun
 }
 { head -c 41 /dev/zero | tr '\0' '>'; printf ' x\n'; } | _s16b_capmk quote
 { head -c 40 /dev/zero | tr '\0' '>'; printf ' x\n'; } | _s16b_capmk quote-ctl
-{ yes '- ' | head -n 41 | tr -d '\n'; printf 'x\n'; } | _s16b_capmk list
-{ yes '- ' | head -n 40 | tr -d '\n'; printf 'x\n'; } | _s16b_capmk list-ctl
+{ printf '%41s' '' | sed 's/ /- /g'; printf 'x\n'; } | _s16b_capmk list
+{ printf '%40s' '' | sed 's/ /- /g'; printf 'x\n'; } | _s16b_capmk list-ctl
 { printf '```\n'; head -c 4194278 /dev/zero | tr '\0' x; printf '\n```\n'; } | _s16b_capmk size
 { printf '```\n'; head -c 4194277 /dev/zero | tr '\0' x; printf '\n```\n'; } | _s16b_capmk size-ctl
 yes '#' | head -n 404000 | _s16b_capmk steps
@@ -14862,7 +14890,7 @@ oldroster:$(_s16c_roster "$Q")"
     '^predevin:devin: rc=20$' '^preopencode:needs-ask: opencode installed=yes .* auth=unverified: relaunch with codex ' '^preopencode:opencode: rc=20$' \
     '^enroll:rc=0$' '^role:rc=0$' '^table:exit=0$' '^table:devin +yes +unverified +- ' '^table:opencode +yes +unverified +openrouter/z-ai/glm-5\.4 ' \
     '^cache:0$')"
-  if printf '%s\n' "$O" | grep -qE 'auth-failed|^table:[a-z]+ +yes +failed'; then _S16_FAIL="${_S16_FAIL} c-sandbox-$N(a-member-marked-signed-out)"; fi
+  if <<<"$O" grep -qE 'auth-failed|^table:[a-z]+ +yes +failed'; then _S16_FAIL="${_S16_FAIL} c-sandbox-$N(a-member-marked-signed-out)"; fi
 
   # instr: each writer only after an explicit yes, then the commit offer
   P="$_S16C/instr-$N"
@@ -15494,7 +15522,7 @@ hook=$(_s27_marks "$_S27/mark-hook")"
 _S27_FAIL="${_S27_FAIL}$(_self_expect hook "$O" '^ss-rc=0$' '^pc-rc=0$' '^hook=none$' '^Multi-agent framework ready\.$' \
   '^Roster: core trio \+ [0-9]+ optional member\(s\) detected \([1-9][0-9]* enrolled\)\.$' '^Lease ledger: 1 active lease\(s\) from a previous session' \
   '^Counts: building=1$' '^- h1: claude — building$')"
-if printf '%s\n' "$O" | grep -q 'hook crashed'; then _S27_FAIL="${_S27_FAIL} hook(crashed)"; fi
+if <<<"$O" grep -q 'hook crashed'; then _S27_FAIL="${_S27_FAIL} hook(crashed)"; fi
 _S27_EV="${_S27_EV}hook: session start and pre-compact in a project holding 16 planted modules: rc 0, the member count, the active-lease line and the lease snapshot printed, no marker"
 unset O R L _S27_N _S27_M _S27_L _S27_GOT _S27_WANT _S27_MODS
 # --- end of SELF-27 cases ---
@@ -15780,7 +15808,7 @@ roster-lead=$(grep -c '^\[lead\]' "$_S17/up/ops/roster.toml" 2>/dev/null || true
     '^WARNING: CLAUDE\.md is a Triforge 3\.x project template' '^Lease ledger: 1 active lease\(s\) from a previous session' \
     'retired no-longer-shipped: systematic-debugging test-driven-development\.$' 'kept as user-owned \(content differs.*: writing-plans\.$' \
     '^retired=gone,gone$' '^users=mine,1,intact$' '^stale=$' '^stamp=1:0$' '^roster-lead=0$')"
-  printf '%s\n' "$O" | grep -qE 'hook crashed|^\{' && _S17_FAIL="${_S17_FAIL} upgrade-start(crash-or-brace-line)"
+  <<<"$O" grep -qE 'hook crashed|^\{' && _S17_FAIL="${_S17_FAIL} upgrade-start(crash-or-brace-line)"
   O=$(_s17_lead4 up '
 echo "lead=$(resolve_lead 2>/dev/null | cut -f1)"
 _self_try collect lease_collect t
@@ -15799,7 +15827,7 @@ echo "files=$([ -e CLAUDE.md ] && echo claude-md),$(cmp -s "$REPO_ROOT/templates
     '^convert:rc=0:.*changed: .*/AGENTS\.md: created .*changed: .*/CLAUDE\.md: removed \(an unmodified copy of the Triforge v3\.3\.0-v3\.3\.2 template\)' '^files=,pointer$')"
   O=$(_s17_start "$_S17/up")
   _S17_FAIL="${_S17_FAIL}$(_self_expect upgrade-again "$O" '^rc=0$')"
-  printf '%s\n' "$O" | grep -qE 'Triforge 3\.x project template|^Tip: No AGENTS\.md|^Lease ledger:|^session-start:' && _S17_FAIL="${_S17_FAIL} upgrade-again(still-reports:$(printf '%s\n' "$O" | grep -E 'Triforge 3\.x|^Tip: No AGENTS|^Lease ledger:|^session-start:' | head -1 | cut -c1-120))"
+  <<<"$O" grep -qE 'Triforge 3\.x project template|^Tip: No AGENTS\.md|^Lease ledger:|^session-start:' && _S17_FAIL="${_S17_FAIL} upgrade-again(still-reports:$(printf '%s\n' "$O" | grep -E 'Triforge 3\.x|^Tip: No AGENTS|^Lease ledger:|^session-start:' | head -1 | cut -c1-120))"
 
   # upguard
   O=$(_s17_up upguard)
@@ -16596,7 +16624,24 @@ done
 _S29_FAIL="${_S29_FAIL}$(_self_expect lane-prompts "$O" '^prompts:0:0$')"
 unset _s29_c _S29_READALL
 _S29_EV="${_S29_EV}lane-settings: invoke_antigravity passes the read-only session rules (reads everywhere but the credential paths, no write, no command) with the user's own rules on an agy whose help names --settings, the retry too, and no flag on one whose help does not. lane-pack: no agent definition carries a write tool, a shell tool or a write instruction, and no shipped lane prompt asks for a file. "
-unset O _S29_PICK _S29_NV _S29_ROUTE _S29_C16 _S29_C16H _S29_C14
+#   ocread   invoke_opencode on a stub: a reviewer and an analyst get the three
+#            denies even over the caller's own OPENCODE_PERMISSION, a builder and
+#            a raw run keep the caller's; the shipped reviewer is no subagent,
+#            which `opencode run --agent` would swap for its default agent
+mkdir -p "$_S29/ocr/bin" "$_S29/ocr/proj"
+printf '#!/bin/sh\ncase "$1" in --version) echo 1.19.6; exit 0 ;; esac\nprintf "%%s" "$OPENCODE_PERMISSION" > "$S29_OCP"\necho "{}"\n' > "$_S29/ocr/bin/opencode"
+chmod +x "$_S29/ocr/bin/opencode"
+O=$( cd "$_S29/ocr/proj" && export PATH="$_S29/ocr/bin:$PATH" OPENROUTER_API_KEY=probe OPENCODE_PERMISSION='{"bash":"allow"}' S29_OCP="$_S29/ocr/perm" \
+  && source "${_SELF_DIR}/invoke-external.sh" >/dev/null 2>&1 || { echo "load-failed"; exit 0; }
+  for _s29_a in reviewer analyst builder ""; do
+    : > "$S29_OCP"; invoke_opencode "$_s29_a" probe "$_S29/ocr/out" 20 >/dev/null 2>&1 || true
+    echo "ocread-${_s29_a:-raw}:$(cat "$S29_OCP")"
+  done
+  echo "ocread-mode:$(sed -n 's/^mode: //p' "$REPO_ROOT/opencode-agents/reviewer.md")" )
+_S29_R='[{]"edit":"deny","bash":"deny","webfetch":"deny"[}]$'
+_S29_FAIL="${_S29_FAIL}$(_self_expect ocread "$O" "^ocread-reviewer:${_S29_R}" "^ocread-analyst:${_S29_R}" '^ocread-builder:[{]"bash":"allow"[}]$' '^ocread-raw:[{]"bash":"allow"[}]$' '^ocread-mode:all$')"
+_S29_EV="${_S29_EV}; ocread: an opencode reviewer and analyst run with edit, bash and webfetch denied whatever the caller set, a builder and a raw run keep the caller's value; the shipped reviewer's mode is all"
+unset O _s29_a _S29_R _S29_PICK _S29_NV _S29_ROUTE _S29_C16 _S29_C16H _S29_C14
 # --- end of SELF-29 cases ---
 _S29_CAP="agy routing defaults to auto and the AGY_ERROR line on exit 3 sets the failure's reason and retry (invoke_antigravity and the lease lane); the Cursor probe rows compose Grok ids through _cursor_model_for_effort; a ledger whose two anchors were deleted is a change (rc 44), and the lead's lease_rebaseline recovers (U19, S2); a negative row's call cut off by its timeout (rc 124 or 137) is never a rejection (AGY-11c, CUR-10), and a missing trace after one is no PASS (AGY-09, AGY-10, AGY-13, AGY-16, CDX-08, OC-06, OC-06b, KIMI-08, CUR-07, CUR-08, CC-14b, CDX-16); CDX-16 passes only when its untrusted run ended at its READY answer or the scratch home's missing login, past the point where a trusted hook fires"
 if [ -z "$_S29_EV" ]; then _S29_FAIL="${_S29_FAIL} cases(no-case-ran)"; fi

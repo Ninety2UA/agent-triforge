@@ -34,18 +34,15 @@ Every implementation task, the lead's own included, is built under a per-task le
 When the lead solves a problem whose reasoning would otherwise be lost, it writes a note to `ops/solutions/`, or to `ops/decisions/` for an architectural decision. The [`learnings-researcher`](personas/learnings-researcher.md) persona searches both before new work is planned ([the knowledge loop](docs/team-work.md#the-knowledge-loop-at-compound)).
 
 <a name="whats-new"></a>
-## What's new (v4.4.0)
+## What's new (v4.4.1)
 
-This release moves every CLI to its current model, lowers their efforts after a trial, and removes about 1,500 more lines than it adds. The commands you type are the same.
+This release fixes three things found by running 4.4.0 on Linux with OpenCode and Cursor signed in. Nothing changes in how you run Triforge. If OpenCode reviews for you, update: its reviews were not read-only.
 
-- **Sub-agents run at lower efforts, chosen from a trial.** We planted flaws in a small service, a plan and a 1,400-line module, and hid 80 checks behind a build task. Opus 5.6 at `medium` found every flaw and passed every check, and GPT-6.3 Astra at `medium` found every flaw in the two code reviews. `max` took Opus seven times as long on the longest review for the same result. Personas now run Opus 5.6 at `medium` (was `xhigh`). `security-sentinel`, `plan-checker` and `findings-synthesizer` run at `high`; installs of 4.3.2 ran them at `max`. Builders, reviewers and testers default to `medium`. We measured four tasks, not every role, and each fit one session, so raise a role in `ops/roster.toml` when your work needs it.
-- **Current models.** Codex runs `gpt-6.3-astra` and needs Codex 0.177.0. agy runs Gemini Neon (High), Claude sub-agents run Opus 5.6 and Sonnet 5.6 (Claude Code 2.1.354 or later), OpenCode runs GLM-5.4 and Kimi runs K3.1 Pro.
-- **agy works again after Google renamed its models.** agy 1.6 lists "Gemini Neon" where earlier versions listed "Gemini 4 Neon", and rejects the old name. Triforge now matches either form and sends the name your account lists.
-- **Review lanes follow the change.** `at-ship` and `at-coordinate` used to run every review lane on every change. Antigravity and Codex still always review; the lead now adds a specialist only when the diff calls for one. `at-review` is unchanged: you add specialists with a flag.
-- **Two hooks are gone.** The context and tool-failure monitors printed reminders that no lead ever received. We checked this live, then removed them instead of repairing them: both vendors now advise against adding that kind of text to a session.
-- **Rules by count are gone.** Triforge no longer adds up risk percentages, halts at 50 files, spawns agents at five files or asks for 90% coverage. One sentence each says what to judge instead.
-- **A review stops when it has nothing to read.** On a shallow clone with no base commit, or when the change set is empty, `at-review` could report a clean review. It now stops and says what to set.
-- **Fixes.** The Cursor lane skips the `cursor-agent` and `agent` links that Grok Build installs, and the role goes to the next CLI. Devin's configs deny its computer tool. Session start no longer writes here-documents, which can hang on bash 5.1 or later when the system is short of pipe memory. `coordinate.sh` refuses a flag it does not know; before, `--help` started a real sprint.
+- **An OpenCode review can no longer change files or run commands.** Triforge's OpenCode reviewer is meant to read only. Its definition was marked as a sub-agent, and `opencode run` does not start one directly: it prints one line and runs its default agent, which can edit files and run commands. In a live review it copied files to `/tmp` and ran tests. The definition is corrected, and Triforge now also passes the three denies (edit, shell, web fetch) with every OpenCode review, so they hold whichever agent runs.
+- **Grok Build can build on Linux.** The sandbox profile Triforge writes for a Grok builder blocked the folder Grok itself runs from, so a builder stopped at once. It also left empty locked files in `~/.grok` where folders such as `skills` belong. On Linux the profile no longer blocks anything there: Grok 1.0.83 and later keep the programs they start out of `~/.grok`, and Triforge refuses a Grok builder on an older version. macOS is unchanged.
+- **OpenCode does keep deny rules.** Our notes said it ignored them. Our test had the rules in the wrong order: in OpenCode the last matching rule wins, so `"*": "allow"` belongs first. The rules Triforge ships were in the right order all along.
+
+4.4.0, the same day, moved every CLI to its current model at lower efforts: see [its notes](docs/releases/v4.4.0.md).
 
 ---
 
@@ -148,6 +145,7 @@ Each version's full notes are one file in [`docs/releases/`](docs/releases/), an
 
 | Version | Date | Summary |
 |---|---|---|
+| [v4.4.1](docs/releases/v4.4.1.md) | 2026-12-31 | OpenCode reviews are read-only, Grok can build on Linux |
 | [v4.4.0](docs/releases/v4.4.0.md) | 2026-12-31 | Current models at lower efforts, review lanes that follow the change, two hooks removed |
 | [v4.3.2](docs/releases/v4.3.2.md) | 2026-11-23 | Devin runs in-process, a test run no longer asks for a delta review, Gemini 4 in launch order |
 | [v4.3.1](docs/releases/v4.3.1.md) | 2026-11-23 | The agy builder can no longer read credential files |
