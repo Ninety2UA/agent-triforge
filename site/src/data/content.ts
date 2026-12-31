@@ -73,7 +73,7 @@ export const FEATURED = Object.entries(FEATURED_WORDS).map(([name, [summary, use
   return { name, group: s.group.key, groupLabel: s.group.label, lead: s.lead, summary, use };
 });
 
-// The specialist reviewers /at-ship runs, in plain words.
+// The personas /at-ship draws on for its plan check and review, in plain words.
 const PERSONA_WORDS: Record<string, string> = {
   'security-sentinel': 'Reviews for security and nothing else: OWASP-class issues, in depth.',
   'performance-oracle': 'Finds bottlenecks and scaling problems, such as nested loops over the same data.',

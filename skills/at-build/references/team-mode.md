@@ -11,7 +11,7 @@
    ROOT=$(bash "$SKILL_DIR/scripts/locate-triforge.sh") || exit $?; source "$ROOT/scripts/invoke-external.sh"
 
    AGY_OUT="${TMPDIR:-/tmp}/antigravity_build_$$_$(date +%s).txt"
-   CODEX_OUT="${TMPDIR:-/tmp}/codex_build_$$_$(date +%s).txt"
+   TEST_OUT="${TMPDIR:-/tmp}/tests_build_$$_$(date +%s).txt"
 
    # Architecture review for build scope
    invoke_antigravity "architecture-reviewer" \
@@ -19,20 +19,21 @@
      "$AGY_OUT" 600 &
    AGY_PID=$!
 
-   # Test writing for build scope
-   invoke_codex "test_writer" \
+   # Test writing for build scope, by the roster's tester role. rc 40: Claude Code
+   # holds it, so spawn the sub-agent the DISPATCH_ROLE_CLAUDE line names.
+   dispatch_role tester "test_writer" \
      "Write tests for <scope>." \
-     "$CODEX_OUT" 600 &
-   CODEX_PID=$!
+     "$TEST_OUT" 600 &
+   TEST_PID=$!
 
    # Per-PID wait so a silent failure doesn't leave downstream agents staring at
    # an empty file and calling it "no findings".
-   AGY_RC=0; CODEX_RC=0
+   AGY_RC=0; TEST_RC=0
    wait $AGY_PID || AGY_RC=$?
-   wait $CODEX_PID  || CODEX_RC=$?
-   if [ $AGY_RC -ne 0 ] || [ $CODEX_RC -ne 0 ]; then
-     echo "build: helper failed — antigravity=$AGY_RC codex=$CODEX_RC" >&2
-     echo "build: last stderr in $AGY_OUT / $CODEX_OUT" >&2
+   wait $TEST_PID || TEST_RC=$?
+   if [ $AGY_RC -ne 0 ] || { [ $TEST_RC -ne 0 ] && [ $TEST_RC -ne 40 ]; }; then
+     echo "build: helper failed — antigravity=$AGY_RC tester=$TEST_RC" >&2
+     echo "build: last stderr in $AGY_OUT / $TEST_OUT" >&2
      exit 1
    fi
 

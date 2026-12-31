@@ -20,29 +20,11 @@
 # 0.152.0) — the former per-agent `include_plan_tool` was never a Codex key
 # and is gone.
 
-# Top-level agent runtime caps (Triforge-internal declarations — see the
-# convention note above; nothing replays them as -c overrides yet, that is a
-# deferred item). logic_reviewer and test_writer spawn sub-agents for 5+ file
-# scopes; max_depth = 2 declares one spawn round with no spawn-of-spawn.
-# NOTE (D-026): `max_depth` is honored only by the V1 multi-agent runtime —
-# gpt-6.2-astra (like gpt-6-astra and the generation before) runs multi_agent_v2 by catalog and ignores it;
-# `job_max_runtime_seconds` is a no-op on current Codex. The two
-# default_subagent_* keys declare the model/effort every spawned sub-agent
-# should pin (S18: set model and effort on every spawn).
-[agents]
-max_depth = 2
-max_threads = 4
-job_max_runtime_seconds = 1800
-default_subagent_model = "gpt-6.2-astra"
-default_subagent_reasoning_effort = "xhigh"
-
 [agents.logic_reviewer]
 name = "logic_reviewer"
 description = "Logic and security reviewer for Phase 3. Reviews code for correctness, edge cases, type safety, security vulnerabilities, and test coverage gaps."
-model = "gpt-6.2-astra"
-model_reasoning_effort = "xhigh"
-# model_reasoning_effort = "max"    # opt-in — CDX-06 re-probes it on gpt-6.2-astra each cycle (newest ops/research/*-probe-record.md)
-# model_reasoning_effort = "ultra"  # opt-in — CDX-07 re-probes it on gpt-6.2-astra; NOTE: ultra fans out to internal subagents (changes execution shape/cost)
+model = "gpt-6.3-astra"
+model_reasoning_effort = "medium"
 sandbox_mode = "read-only"
 approval_policy = "never"
 # Triforge-level key (see header): invoke-external.sh resolves this file name
@@ -89,15 +71,6 @@ RULE: [LOW] confidence can NEVER be P1.
 - Development-only config properly gated behind NODE_ENV/DEBUG flags
 - Sufficient assertions for the behavior being tested
 - Already-addressed issues visible in the diff
-
-## Multi-agent parallelism
-
-If the review scope covers 5+ files, use spawn_agent to parallelize:
-- Agent 1: Logic correctness review
-- Agent 2: Security audit
-- Agent 3: Test coverage analysis
-Wait for all agents, then merge findings into ops/REVIEW_CODEX.md.
-Deduplicate findings across agents — use highest confidence when multiple agents flag the same issue.
 
 ## Before you report
 
@@ -147,10 +120,8 @@ agent reported.
 [agents.test_writer]
 name = "test_writer"
 description = "TDD test writing agent for Phase 5. Writes tests using RED-GREEN-REFACTOR methodology, conforming to CONTRACTS.md types."
-model = "gpt-6.2-astra"
-model_reasoning_effort = "xhigh"
-# model_reasoning_effort = "max"    # opt-in — CDX-06 re-probes it on gpt-6.2-astra each cycle (newest ops/research/*-probe-record.md)
-# model_reasoning_effort = "ultra"  # opt-in — CDX-07 re-probes it on gpt-6.2-astra; NOTE: ultra fans out to internal subagents (changes execution shape/cost)
+model = "gpt-6.3-astra"
+model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 approval_policy = "never"
 tools = ["read", "grep", "glob", "write", "bash"]
@@ -212,16 +183,9 @@ AFTER TESTING:
 - Update ops/CHANGELOG.md
 - If tests fail on existing code, log as tasks assigned to Claude in ops/TASKS.md
 
-## Multi-agent parallelism
-
-If the test scope covers 5+ files, use spawn_agent to parallelize:
-- Spawn one agent per file or module
-- Each agent follows RED-GREEN-REFACTOR independently
-- Merge all results into ops/TEST_RESULTS.md
-
 ## Coverage targets
 
-- New code: aim for >90% line coverage
+- A test earns its place by the regression it would catch: name that regression in the test's name or your report
 - Changed code: maintain or improve existing coverage
 - Critical paths (auth, payments, data mutations): 100% branch coverage
 """
@@ -229,10 +193,8 @@ If the test scope covers 5+ files, use spawn_agent to parallelize:
 [agents.debugger]
 name = "debugger"
 description = "Structured debugging agent. Reproduces first, then diagnoses with error taxonomy, assumption tracking, and root cause analysis before any fix."
-model = "gpt-6.2-astra"
-model_reasoning_effort = "xhigh"
-# model_reasoning_effort = "max"    # opt-in — CDX-06 re-probes it on gpt-6.2-astra each cycle (newest ops/research/*-probe-record.md)
-# model_reasoning_effort = "ultra"  # opt-in — CDX-07 re-probes it on gpt-6.2-astra; NOTE: ultra fans out to internal subagents (changes execution shape/cost)
+model = "gpt-6.3-astra"
+model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 approval_policy = "never"
 tools = ["read", "grep", "glob", "write", "bash"]

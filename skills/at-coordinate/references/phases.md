@@ -55,17 +55,13 @@ Start it detached in one block, `persona_spawn "$RUN" plan-checker plan-checker 
 
 ## Phase 2: build
 
-Use wave orchestration (the `wave-orchestration` skill: every task leased from `ops/roster.toml`, merged only after a pinned non-author review, one commit per task on the integration branch). Sub-agent mode for fewer than 5 tasks, agent-team mode for 5 or more. Run the `integration-verifier` persona between waves (`--at ref:<integration branch>`) and read its verdict through `persona_verdict "$RUN/verify.md" verify`, where anything but 0 blocks the next wave. Apply risk scoring (halt at risk above 20 % or more than 50 changed files).
+Before the first wave, put a `Build base: <commit>` line at the top of `ops/TASKS.md`, under any `Ceremony:` line, with the default branch's commit; a resumed build keeps the line it finds. Use wave orchestration (the `wave-orchestration` skill: every task leased from `ops/roster.toml`, merged only after a pinned non-author review, one commit per task on the integration branch). Sub-agent mode for fewer than 5 tasks, agent-team mode for 5 or more. Run the `integration-verifier` persona between waves (`--at ref:<integration branch>`) and read its verdict through `persona_verdict "$RUN/verify.md" verify`, where anything but 0 blocks the next wave. Stop a builder (`lease_stop <task>`) that keeps reverting its own work or edits outside its task.
 
 ## Phase 3: parallel review
 
-Launch the analyst and reviewer roles (`dispatch_role analyst` and `dispatch_role reviewer`, shipped as Antigravity and Codex, in the background) + the review personas simultaneously, the way the `at-review` skill's dispatch and wait blocks run them: each persona starts detached (`persona_spawn "$RUN" <LANE> <persona> <review package file> <out> --brief "<the review task>"`) and a wait block, rerun while it returns 75, collects them:
+Build the review package with `REVIEW_BASE` set to the commit on the `Build base:` line of `ops/TASKS.md`: Phase 2 has promoted, so the default base would leave only the last commit to review.
 
-- `security-sentinel`
-- `performance-oracle`
-- `code-simplicity-reviewer`
-- `convention-enforcer`
-- `architecture-strategist`
+Launch the analyst and reviewer roles (`dispatch_role analyst` and `dispatch_role reviewer`, shipped as Antigravity and Codex) in the background, and the personas you add, at once. The two core lanes always run. Add a persona only for what the diff holds: `security-sentinel` for auth, permissions, secrets, outside input, network or file access; `performance-oracle` for queries, unbounded data, caching or a hot path; `code-simplicity-reviewer` for a new abstraction, layer or dependency. A `high-ceremony` plan runs all three plus `convention-enforcer` and `architecture-strategist`. Every optional CLI enrolled in `ops/roster.toml` reviews too, as the `at-review` skill's optional-lanes block runs it. Name the lanes you added, and why, in the cycle's dispositions block. Personas run the way the `at-review` skill's dispatch and wait blocks run them: each starts detached (`persona_spawn "$RUN" <LANE> <persona> <review package file> <out> --brief "<the review task>"`) and a wait block, rerun while it returns 75, collects them.
 
 `REVIEW_JUDGE_RULE` and `REVIEW_COVERAGE_RULE` exist in a shell that has sourced `scripts/invoke-external.sh`: use them there as `$REVIEW_JUDGE_RULE $REVIEW_COVERAGE_RULE`, and print them (`printf '%s\n%s\n' "$REVIEW_JUDGE_RULE" "$REVIEW_COVERAGE_RULE"`) for a brief you write by hand. Every lane's prompt or brief carries both, so its report ends in a Coverage line.
 

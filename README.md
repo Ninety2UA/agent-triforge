@@ -22,9 +22,9 @@
 
 Agent Triforge puts several AI coding CLIs on one sprint. One CLI leads an eight-CLI builder pool, and a roster you can edit, [`ops/roster.toml`](templates/ops/roster.toml), gives each role a CLI, a model and an effort. Any member can implement code; Devin builds only if you opt in.
 
-- The lead is [Claude Code](https://docs.anthropic.com/en/docs/claude-code) or [Codex](https://github.com/openai/codex). You choose it in [`at-setup`](skills/at-setup/SKILL.md), which records it in the roster's `[lead]` table; without the table, Claude Code leads. The lead plans, resolves the roster, dispatches builders and merges reviewed work. Claude's model ladder is Fable 5.2 → Opus 5.5 → Sonnet 5.5.
-- The core trio is required: Claude, [Antigravity](https://antigravity.google/cli) (`agy`, Gemini 4 Neon (High) by default, another Gemini 4 model or Gemini 3.8 Flash on an account without it, 1M context) and [Codex](https://github.com/openai/codex) (`gpt-6.2-astra`, sandboxed).
-- The optional tier is detected automatically: OpenCode (OpenRouter `glm-5.3`), Kimi Code (`kimi-code/k3`), Cursor (Grok 4.7) and Grok Build (`grok-4.7`; builder, reviewer or analyst). You enroll them through [`at-setup`](skills/at-setup/SKILL.md), and one you don't enroll is skipped cleanly. Devin (`swe-2-flash-medium`, reviewer or analyst) joins only after you record your consent in `at-setup`.
+- The lead is [Claude Code](https://docs.anthropic.com/en/docs/claude-code) or [Codex](https://github.com/openai/codex). You choose it in [`at-setup`](skills/at-setup/SKILL.md), which records it in the roster's `[lead]` table; without the table, Claude Code leads. The lead plans, resolves the roster, dispatches builders and merges reviewed work. Sub-agents run Opus 5.6, stepping down to Sonnet 5.6 for narrow tasks.
+- The core trio is required: Claude, [Antigravity](https://antigravity.google/cli) (`agy`, Gemini Neon (High) by default, the best listed Gemini on an account without it, 1M context) and [Codex](https://github.com/openai/codex) (`gpt-6.3-astra`, sandboxed).
+- The optional tier is detected automatically: OpenCode (OpenRouter `glm-5.4`), Kimi Code (`kimi-code/k3.1-pro`), Cursor (Grok 4.7) and Grok Build (`grok-4.7`; builder, reviewer or analyst). You enroll them through [`at-setup`](skills/at-setup/SKILL.md), and one you don't enroll is skipped cleanly. Devin (`swe-2-flash-medium`, reviewer or analyst) joins only after you record your consent in `at-setup`.
 - 19 specialist personas cover [security](personas/security-sentinel.md), [performance](personas/performance-oracle.md), [architecture](personas/architecture-strategist.md) and more. One manifest sets each persona's tools, model tier and turn budget.
 
 Every implementation task, the lead's own included, is built under a per-task lease in its own git worktree and merges only after a pinned reviewer, never its builder, has cross-reviewed it. Safety comes from that isolation and cross-review; any member may write code. Work is tracked in shared markdown files under `ops/`, reviews run in parallel, and what one sprint learns is written down for the next.
@@ -34,14 +34,18 @@ Every implementation task, the lead's own included, is built under a per-task le
 When the lead solves a problem whose reasoning would otherwise be lost, it writes a note to `ops/solutions/`, or to `ops/decisions/` for an architectural decision. The [`learnings-researcher`](personas/learnings-researcher.md) persona searches both before new work is planned ([the knowledge loop](docs/team-work.md#the-knowledge-loop-at-compound)).
 
 <a name="whats-new"></a>
-## What's new (v4.3.2)
+## What's new (v4.4.0)
 
-This release fixes four things found while testing 4.3.0 and 4.3.1. Nothing changes in how you run Triforge.
+This release moves every CLI to its current model, lowers their efforts after a trial, and removes about 1,500 more lines than it adds. The commands you type are the same.
 
-- **Devin runs inside the command that started it.** From Devin 3000.13.4, a local session may run in a background daemon that outlives the command. Triforge now passes `--process-model in-process` on Devin 3000.13.4 and later, so the env allowlist, the per-run config copy and the time limit bound the agent itself. Both config copies also turn off Devin's `.kiro` and Codex config imports, which Devin turns on by default.
-- **A test run alone no longer asks for a delta review.** The Phase 5 trigger in `at-ship` and `at-coordinate` leaves out the files test, coverage and lint tools rewrite (`.coverage`, `__pycache__`, `.pytest_cache` and the like). A change to an untracked file the lead cannot read now shows. New files are hashed in one git call instead of one call per file.
-- **Gemini 4 models fall back in launch order.** On an account that lacks Gemini 4 Neon, each agy call runs Hydrogen, then Carbon, then Argon (newest launch first), else Gemini 3.8 Flash. Before, Argon came ahead of Carbon. The probe's model-list row reads (XHigh) and names the newest family by launch, not by name.
-- **The changelog's old README links land on the right heading.** Eight links in the v3.0.0, v3.3.0 and v4.0.0 notes pointed at a README section those versions did not have. They now point at each version's own Compatibility, Command map, Upgrading from 3.x and Rolling back to 3.3.3 headings.
+- **Sub-agents run at lower efforts, chosen from a trial.** We planted flaws in a small service, a plan and a 1,400-line module, and hid 80 checks behind a build task. Opus 5.6 at `medium` found every flaw and passed every check, and GPT-6.3 Astra at `medium` found every flaw in the two code reviews. `max` took Opus seven times as long on the longest review for the same result. Personas now run Opus 5.6 at `medium` (was `xhigh`). `security-sentinel`, `plan-checker` and `findings-synthesizer` run at `high`; installs of 4.3.2 ran them at `max`. Builders, reviewers and testers default to `medium`. We measured four tasks, not every role, and each fit one session, so raise a role in `ops/roster.toml` when your work needs it.
+- **Current models.** Codex runs `gpt-6.3-astra` and needs Codex 0.177.0. agy runs Gemini Neon (High), Claude sub-agents run Opus 5.6 and Sonnet 5.6 (Claude Code 2.1.354 or later), OpenCode runs GLM-5.4 and Kimi runs K3.1 Pro.
+- **agy works again after Google renamed its models.** agy 1.6 lists "Gemini Neon" where earlier versions listed "Gemini 4 Neon", and rejects the old name. Triforge now matches either form and sends the name your account lists.
+- **Review lanes follow the change.** `at-ship` and `at-coordinate` used to run every review lane on every change. Antigravity and Codex still always review; the lead now adds a specialist only when the diff calls for one. `at-review` is unchanged: you add specialists with a flag.
+- **Two hooks are gone.** The context and tool-failure monitors printed reminders that no lead ever received. We checked this live, then removed them instead of repairing them: both vendors now advise against adding that kind of text to a session.
+- **Rules by count are gone.** Triforge no longer adds up risk percentages, halts at 50 files, spawns agents at five files or asks for 90% coverage. One sentence each says what to judge instead.
+- **A review stops when it has nothing to read.** On a shallow clone with no base commit, or when the change set is empty, `at-review` could report a clean review. It now stops and says what to set.
+- **Fixes.** The Cursor lane skips the `cursor-agent` and `agent` links that Grok Build installs, and the role goes to the next CLI. Devin's configs deny its computer tool. Session start no longer writes here-documents, which can hang on bash 5.1 or later when the system is short of pipe memory. `coordinate.sh` refuses a flag it does not know; before, `--help` started a real sprint.
 
 ---
 
@@ -144,6 +148,7 @@ Each version's full notes are one file in [`docs/releases/`](docs/releases/), an
 
 | Version | Date | Summary |
 |---|---|---|
+| [v4.4.0](docs/releases/v4.4.0.md) | 2026-12-31 | Current models at lower efforts, review lanes that follow the change, two hooks removed |
 | [v4.3.2](docs/releases/v4.3.2.md) | 2026-11-23 | Devin runs in-process, a test run no longer asks for a delta review, Gemini 4 in launch order |
 | [v4.3.1](docs/releases/v4.3.1.md) | 2026-11-23 | The agy builder can no longer read credential files |
 | [v4.3.0](docs/releases/v4.3.0.md) | 2026-11-23 | Review covers what ships, a 2.1.325 worker floor, unattended runs that rule and continue, current models |

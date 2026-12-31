@@ -5,7 +5,7 @@ your edits survive:
 
 | File | Purpose | Read by the CLI? |
 |---|---|---|
-| `config.toml` | Documents the intended settings: telemetry off, default model `kimi-code/k3`, a bash denylist. | **No** — documentation only (see below). |
+| `config.toml` | Documents the intended settings: telemetry off, default model `kimi-code/k3.1-pro`, a bash denylist. | **No** — documentation only (see below). |
 | `AGENTS.md` | Shared confinement contract + role reminders, rendered into Kimi's system prompt through `${agents_md}`. | Yes. |
 
 There is deliberately **no `agents/` directory** here: the builder and reviewer
@@ -28,7 +28,7 @@ Triforge's headless lanes:
   `lease_dispatch` `kimi)` case). The CLI honors it in `-p` since 0.41.0 (probe
   KIMI-07). This is the authoritative switch; the config key is a courtesy for
   interactive use once copied to `~/.kimi-code/config.toml`.
-- **Model:** `-m "${KIMI_MODEL:-kimi-code/k3}"` on every invocation.
+- **Model:** `-m "${KIMI_MODEL:-kimi-code/k3.1-pro}"` on every invocation.
 - **Confinement:** the agent definition's `tools` allowlist + the lease
   worktree + the `KIMI_*` env allowlist — never the denylist.
 
@@ -66,7 +66,7 @@ error: failed to run prompt: No model configured. Run `kimi` and use /login to s
 `invoke_kimi` classifies that output as a **deterministic auth failure** with the
 exact fix (`kimi login`, or launch `kimi` and use `/login`) and does **not**
 retry-storm. Sign in once with `kimi login` before Kimi build/review lanes can
-make live calls; login provisions the managed aliases (`kimi-code/k3`,
+make live calls; login provisions the managed aliases (`kimi-code/k3.1-pro`,
 `kimi-code/kimi-for-coding`); the older open-platform id is not provisioned and
 fails on OAuth hosts. KIMI-05/06/08/09 stay PENDING-AUTH until then (R18: the
 sprint never runs `kimi login` for you).

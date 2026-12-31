@@ -95,9 +95,9 @@ ONLY=""
 # The rows --only can select: the lead capability and survival section (U29),
 # the U12 rows (CC-15 to CC-20, CDX-19, AGY-18, and SELF-06f, which the full
 # run records among the SELF rows), the persona lane rows (U25: CC-21 to
-# CC-24, CDX-20) and the Codex lead rows (U14: CDX-21 to CDX-23). A row added
+# CC-24, CDX-20) and the Codex lead rows (U14: CDX-22, CDX-23). A row added
 # to any of them joins this list.
-ONLY_ROWS="CC-09 CC-10 CC-11 CC-12 CC-13 CC-14 CC-14b CC-14c CC-15 CC-16 CC-17 CC-18 CC-19 CC-20 CC-21 CC-22 CC-23 CC-24 CDX-20 SELF-06f CDX-12 CDX-13 CDX-14 CDX-15 CDX-15b CDX-16 CDX-17 CDX-18 CDX-19 CDX-21 CDX-22 CDX-23 AGY-17 AGY-18 AGY-19 OC-09 KIMI-10 CUR-13"
+ONLY_ROWS="CC-09 CC-10 CC-11 CC-12 CC-13 CC-14 CC-14b CC-14c CC-15 CC-16 CC-17 CC-18 CC-19 CC-20 CC-21 CC-22 CC-23 CC-24 CDX-20 SELF-06f CDX-12 CDX-13 CDX-14 CDX-15 CDX-15b CDX-16 CDX-17 CDX-18 CDX-19 CDX-22 CDX-23 AGY-17 AGY-18 AGY-19 OC-09 KIMI-10 CUR-13"
 # The Devin rows (U17) and the claude lane's Devin credential row: --only
 # selectable, and SELF-06h, which the full run records among the SELF rows
 ONLY_ROWS="$ONLY_ROWS DVN-01 DVN-02 DVN-03 DVN-04 DVN-05 DVN-06 DVN-07 CC-25 SELF-06h"
@@ -244,10 +244,19 @@ _cursor_ver_ok() { # _cursor_ver_ok <bin>
   V=$(_rwt 15 "$1" --version 2>/dev/null | head -1 | tr -d '[:space:]')
   printf '%s' "$V" | grep -qE '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]+'
 }
+# Grok Build's own cursor-agent and agent, links to its grok binary, are never
+# run (_cursor_is_grok in scripts/lib/cursor.sh)
+_cursor_is_grok_probe() {
+  local L
+  L=$(readlink "$1" 2>/dev/null) || L=""
+  case "$1|$L" in */.grok/*) return 0 ;; esac
+  case "${1##*/}|${L##*/}" in grok*|*"|grok"*) return 0 ;; esac
+  return 1
+}
 _cursor_bin_probe() {
   local D CAND
-  if command -v cursor-agent >/dev/null 2>&1; then
-    command -v cursor-agent
+  if CAND=$(command -v cursor-agent 2>/dev/null) && ! _cursor_is_grok_probe "$CAND"; then
+    printf '%s\n' "$CAND"
     return 0
   fi
   local OLDIFS=$IFS
@@ -255,10 +264,15 @@ _cursor_bin_probe() {
   # shellcheck disable=SC2086
   set -- $PATH
   IFS=$OLDIFS
+  for D in "$@"; do   # Grok's cursor-agent first on PATH, Cursor's behind it
+    CAND="$D/cursor-agent"
+    if [ -n "$D" ] && [ -f "$CAND" ] && [ -x "$CAND" ] && ! _cursor_is_grok_probe "$CAND"; then printf '%s\n' "$CAND"; return 0; fi
+  done
   for D in "$@"; do
     [ -n "$D" ] || continue
     CAND="$D/agent"
     [ -f "$CAND" ] && [ -x "$CAND" ] || continue
+    if _cursor_is_grok_probe "$CAND"; then continue; fi
     if _cursor_ver_ok "$CAND"; then
       printf '%s\n' "$CAND"
       return 0
@@ -290,42 +304,17 @@ _cur_grok_pick() {
   printf '%s %s %s\n' "$FAM" "${MAPPED:--}" "$PICK"
 }
 
-# _agy_pick <agy models output> — discovery apart from the pin (D-060, KTD2).
-# AGY_PIN: the shipped rule (D-022 as amended): the newest Pro or Flash at its
-# highest thinking level, Pro before Flash at an equal number; it feeds the pin
-# rows and the lease lane, so a paid-only family never lands in it. AGY_PRO: the
-# newest Pro line. AGY_NEWEST: the newest Gemini of ANY family at its highest
-# thinking level, the pin itself when no other family is newer. SELF-29 runs this
-# function on a stub `agy models`.
-_agy_pick() {
-  local EVERY ALL VER
-  AGY_PIN=""; AGY_PRO=""; AGY_NEWEST=""
-  EVERY=$(grep -oE 'Gemini [0-9][0-9.]* [A-Z][A-Za-z0-9]* \((Low|Medium|High|XHigh)\)' "$1" 2>/dev/null | sort -u || true)
-  ALL=$(printf '%s\n' "$EVERY" | grep -E '^Gemini [0-9.]+ (Pro|Flash) ' || true)
-  VER=$(printf '%s\n' "$ALL" | sed -E 's/^Gemini ([0-9][0-9.]*) .*/\1/' | grep -E '^[0-9]' | sort -V | tail -1 || true)
-  if [ -n "$VER" ]; then
-    AGY_PIN=$(printf '%s\n' "$ALL" | grep -F "Gemini ${VER} " | grep -F '(High)' | grep -E ' Pro ' | head -1 || true)
-    [ -n "$AGY_PIN" ] || AGY_PIN=$(printf '%s\n' "$ALL" | grep -F "Gemini ${VER} " | grep -F '(High)' | head -1 || true)
-    [ -n "$AGY_PIN" ] || AGY_PIN=$(printf '%s\n' "$ALL" | grep -F "Gemini ${VER} " | head -1 || true)
-  fi
-  AGY_PRO=$(printf '%s\n' "$ALL" | grep -E ' Pro ' | grep -F '(High)' | sort -V | tail -1 || true)
-  [ -n "$AGY_PRO" ] || AGY_PRO=$(printf '%s\n' "$ALL" | grep -E ' Pro ' | sort -V | tail -1 || true)
-  VER=$(printf '%s\n' "$EVERY" | sed -E 's/^Gemini ([0-9][0-9.]*) .*/\1/' | grep -E '^[0-9]' | sort -V | tail -1 || true)
-  if [ -n "$VER" ]; then
-    # families at the newest number by launch, never by name: a family
-    # this list does not know is newer than every one it does (it came
-    # out after the list was written), then Neon, Hydrogen, Carbon, Argon
-    # (2026-11-18, -11-12, -11-10, -10-13), then Pro and Flash
-    local FAMS F
-    FAMS=$(printf '%s\n' "$EVERY" | grep -F "Gemini ${VER} " | sed -E 's/^Gemini [0-9.]+ ([A-Za-z0-9]+) .*/\1/' | sort -u || true)
-    for F in $(printf '%s\n' "$FAMS" | grep -v -x -E 'Neon|Hydrogen|Carbon|Argon|Pro|Flash' || true) Neon Hydrogen Carbon Argon Pro Flash; do
-      printf '%s\n' "$FAMS" | grep -qx -- "$F" || continue
-      AGY_NEWEST=$(printf '%s\n' "$EVERY" | grep -F "Gemini ${VER} ${F} (High)" | head -1 || true)
-      [ -n "$AGY_NEWEST" ] || AGY_NEWEST=$(printf '%s\n' "$EVERY" | grep -F "Gemini ${VER} ${F} " | head -1 || true)
-      break
-    done
-    [ -n "$AGY_NEWEST" ] || AGY_NEWEST=$(printf '%s\n' "$EVERY" | grep -F "Gemini ${VER} " | head -1 || true)
-  fi
+# _agy_new_families <agy models output> — the Gemini families listed there that
+# _AGY_FALLBACKS (scripts/lib/common.sh) does not know, comma-separated: a new
+# one means the agy pin and that order need a look. SELF-29 runs it on a stub.
+_agy_new_families() {
+  awk -F'\t' -v known="$_AGY_FALLBACKS" '
+    BEGIN { n = split(known, k, "|"); for (i = 1; i <= n; i++) seen[k[i]] = 1 }
+    $2 ~ /^Gemini / {
+      f = $2; sub(/ \([A-Za-z]+\)$/, "", f); sub(/^Gemini 4 /, "Gemini ", f)
+      if (!(f in seen)) { seen[f] = 1; out = out (out == "" ? "" : ", ") f }
+    }
+    END { print out }' "$1" 2>/dev/null || true
 }
 
 # _oc_refused_note — why the V1 lane refuses the opencode on PATH, one sentence,
@@ -907,7 +896,7 @@ _persona_kit() {
 # persona-lane probe fixture (scripts/probe-capabilities.sh _persona_kit), not the shipped manifest
 [personas.probe-reader]
 class = "read"
-tier = "opus-high"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 7
 
@@ -919,7 +908,7 @@ max_turns = 5
 
 [personas.probe-tester]
 class = "exec"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 9
 
@@ -931,12 +920,12 @@ max_turns = 6
 
 [personas.plan-checker]
 class = "read"
-tier = "opus-high"
+tier = "opus-medium"
 max_turns = 4
 
 [personas.probe-nobody]
 class = "read"
-tier = "opus-high"
+tier = "opus-medium"
 max_turns = 3
 
 [personas.pr-comment-resolver]
@@ -1174,8 +1163,8 @@ _skip_reason() { [ "$SKIP_LIVE" = "1" ] && echo "SKIPPED" || echo "SKIPPED-GATED
 
 # Cross-section state, initialised so a missing CLI never leaves a later row
 # reading an unset variable (set -u).
-AGY_PIN=""; AGY_PRO=""; AGY_NEWEST=""; OC_REFUSED=""; AGY_FAMILY=""; AGY_SLUG=""; AGY_PIN_USED=""; AGY_MODEL_ARG=""; TRIFORGE_MISSING=""
-CDX_MODEL="gpt-6.2-astra"   # D-085 (was D-021 / KD2): every Codex row runs on the shipped pin
+AGY_PIN=""; OC_REFUSED=""; AGY_FAMILY=""; AGY_SLUG=""; AGY_PIN_USED=""; AGY_MODEL_ARG=""; TRIFORGE_MISSING=""
+CDX_MODEL="gpt-6.3-astra"   # D-085 (was D-021 / KD2): every Codex row runs on the shipped pin
 OC_GLM=""
 KIMI_AUTH=0               # 1 when KIMI-05 is AUTH-FAIL -> live kimi rows record PENDING-AUTH (R18)
 KIMI_QUOTA=0              # 1 when KIMI-05 is QUOTA-FAIL -> live kimi rows gate on the quota, not a login
@@ -1201,58 +1190,27 @@ if command -v agy >/dev/null 2>&1; then
   row "AGY-01" "agy" "Version capture" "PASS" "${AGY_VERSION:-<no output>}" "direct"
 
   O="$WORK/agy-models.txt"
-  AGY_CAP02="Model list (the shipped pin Gemini 4 Neon (High) on this account, the every-plan Gemini it falls back to, the newest family listed — D-085)"
-  AGY_SHIPPED="Gemini 4 Neon (High)"   # registry.sh antigravity model (D-085)
-  AGY_FALLBACK=""
+  AGY_CAP02="Model list: the name a lane would run for the shipped pin on this account, and any Gemini family the fallback order does not know"
+  AGY_PIN=""
   if _rwt 30 agy models > "$O" 2>&1; then
     cp "$O" "$APPX/agy-models.txt"
-    # agy lists "<slug>\t<Display Name>" rows whose display name carries the
-    # thinking-level suffix, e.g. "Gemini 4 Neon (High)". Policy (D-085): ship
-    # the newest Gemini, and run the newest Gemini every plan can use when the
-    # account's list lacks it (_agy_model_for_account). _agy_pick finds that
-    # every-plan Gemini (the D-022/D-060 rule, now the fallback) and the newest
-    # family listed; the pin rows below run the shipped pin when this account
-    # lists it, else the fallback, as a lane would.
-    _agy_pick "$O"
-    AGY_FALLBACK="$AGY_PIN"
-    AGY_NEWER_NOTE=""
-    # The D-085 watch: a Gemini with a version above 4 (the Gemini 4 families
-    # are named, not numbered, so none of them is newer than Neon here)
-    AGY_NEWER_VER=$(printf '%s\n' "$AGY_NEWEST" | sed -nE 's/^Gemini ([0-9][0-9.]*) .*/\1/p')
-    if [ -n "$AGY_NEWER_VER" ] && [ "$(printf '%s\n4\n' "$AGY_NEWER_VER" | sort -V | tail -1)" != 4 ]; then
-      AGY_NEWER_NOTE="; newest family listed=${AGY_NEWEST}, not the pin (D-085 watch: a newer Gemini than Neon)"
-      if [ "$AGY_LIVE" = 1 ]; then
-        if _rwt 120 agy --model "$AGY_NEWEST" -p "Respond with only: READY" < /dev/null > "$O.newest" 2>&1 && grep -q 'READY' "$O.newest"; then
-          AGY_NEWER_NOTE="${AGY_NEWER_NOTE}; live-tested: READY on this account"
-        else
-          AGY_NEWER_NOTE="${AGY_NEWER_NOTE}; live-tested: no READY on this account: $(_evidence "$O.newest")"
-        fi
-      else
-        AGY_NEWER_NOTE="${AGY_NEWER_NOTE}; not live-tested (live probes disabled)"
-      fi
-    fi
-    # The pin rows run what a lane would (_agy_model_for_account): the pin when
-    # listed, else the next Gemini 4 family listed at (High), else the
-    # every-plan fallback _agy_pick found
-    AGY_SHIPPED_ON="not listed (lanes fall back)"
-    for AGY_C in "$AGY_SHIPPED" "Gemini 4 Hydrogen (High)" "Gemini 4 Carbon (High)" "Gemini 4 Argon (High)"; do
-      if grep -qF "$AGY_C" "$O"; then
-        AGY_PIN="$AGY_C"
-        [ "$AGY_C" = "$AGY_SHIPPED" ] && AGY_SHIPPED_ON="listed"
-        break
-      fi
-    done
-    if [ -n "$AGY_PIN" ]; then
-      row "AGY-02" "agy" "$AGY_CAP02" "PASS" "pin=${AGY_SHIPPED} ${AGY_SHIPPED_ON}; rows run ${AGY_PIN}; every-plan fallback=${AGY_FALLBACK:-none parsed}; newest Pro=${AGY_PRO:-none listed}${AGY_NEWER_NOTE}; full list in Appendix B" "direct"
+    # The rows below run what a lane runs: _agy_model_for_account's answer
+    IFS=$'\t' read -r AGY_SHIPPED AGY_PIN _AGY_FALLBACKS <<AGY02
+$( source "$REPO_ROOT/scripts/invoke-external.sh" >/dev/null 2>&1; P=$(cli_field antigravity model); printf '%s\t%s\t%s\n' "$P" "$(_agy_model_for_account "$P" 2>/dev/null)" "$_AGY_FALLBACKS" )
+AGY02
+    AGY_NEW=$(_agy_new_families "$O")
+    if [ -n "$AGY_PIN" ] && cut -f2 "$O" | grep -qxF -- "$AGY_PIN"; then
+      row "AGY-02" "agy" "$AGY_CAP02" "PASS" "pin=${AGY_SHIPPED}; lanes run ${AGY_PIN}; families the order does not know=${AGY_NEW:-none}; full list in Appendix B" "direct"
     else
-      row "AGY-02" "agy" "$AGY_CAP02" "FAIL" "neither the pin nor a Gemini Pro/Flash line parsed from agy models${AGY_NEWER_NOTE} — shipped default used for the pin rows; $(_evidence "$O")" "direct"
+      row "AGY-02" "agy" "$AGY_CAP02" "FAIL" "pin=${AGY_SHIPPED}; lanes would run ${AGY_PIN:-nothing}, which agy models does not list; families the order does not know=${AGY_NEW:-none}; $(_evidence "$O")" "direct"
     fi
   else
     row "AGY-02" "agy" "$AGY_CAP02" "FAIL" "$(_evidence "$O")" "direct"
   fi
-  [ -z "$AGY_PIN" ] && AGY_PIN="$AGY_SHIPPED"   # shipped default (D-085)
+  [ -n "$AGY_PIN" ] || AGY_PIN="Gemini Neon (High)"
   AGY_FAMILY=$(printf '%s' "$AGY_PIN" | sed -E 's/ \((Low|Medium|High|XHigh)\)$//')
-  AGY_SLUG=$(printf '%s' "$AGY_FAMILY" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9.]+/-/g; s/-+$//')
+  AGY_PIN_SLUG=$(awk -F'\t' -v m="$AGY_PIN" '$2 == m { print $1; exit }' "$O" 2>/dev/null || true)   # agy's own slug: it kept "gemini-4-" when the names lost the 4
+  AGY_SLUG=$(printf '%s' "$AGY_PIN_SLUG" | sed -E 's/-(low|medium|high|xhigh)$//')
   AGY_MODEL_ARG="$AGY_PIN"
 
   O="$WORK/agy-agents.txt"
@@ -1284,15 +1242,16 @@ if command -v agy >/dev/null 2>&1; then
     # contract form), then a slugified fallback. The accepted form is recorded
     # and reused by every later agy row that pins a model.
     O="$WORK/agy-pin.txt"
-    AGY_PIN_SLUG=$(printf '%s' "$AGY_PIN" | tr '[:upper:]' '[:lower:]' | sed -E 's/[ ()]+/-/g; s/-+$//; s/-+/-/g')
     AGY_PIN_USED=""
-    for CAND in "$AGY_PIN" "$AGY_PIN_SLUG"; do
+    for CAND in "$AGY_PIN" ${AGY_PIN_SLUG:+"$AGY_PIN_SLUG"}; do
       if (cd "$FIX" && _probe_run 180 agy --model "$CAND" -p "Respond with only: READY" > "$O" 2>&1) && _contains_ci "$O" "READY"; then
         AGY_PIN_USED="$CAND"
         break
       fi
     done
-    if [ -n "$AGY_PIN_USED" ]; then
+    if [ -n "$AGY_PIN_USED" ] && [ "$AGY_PIN_USED" != "$AGY_PIN" ]; then
+      row "AGY-05" "agy" "Explicit model pin (--model)" "FAIL" "the shipped pin \"$AGY_PIN\" was not accepted; the slug \"$AGY_PIN_USED\" was, but every dispatch sends the display name" "live"
+    elif [ -n "$AGY_PIN_USED" ]; then
       row "AGY-05" "agy" "Explicit model pin (--model)" "PASS" "accepted form: --model \"$AGY_PIN_USED\"" "live"
     else
       row "AGY-05" "agy" "Explicit model pin (--model)" "FAIL" "neither \"$AGY_PIN\" nor \"$AGY_PIN_SLUG\" accepted; last: $(_evidence "$O")" "live"
@@ -1596,7 +1555,7 @@ EOF
     done
   fi
 else
-  for r in "AGY-01:Version capture" "AGY-02:Model list (every Gemini family: the D-022 pin, the newest Pro alongside, a newer family it did not pin — D-060)" "AGY-03:Native agent listing (agy agents)" "AGY-04:Headless READY (agy -p)" "AGY-05:Explicit model pin (--model)" "AGY-06:/goal command exists in CLI" "AGY-07:/teamwork-preview command exists in CLI" "AGY-08:Hooks fire under agy -p (.agents/hooks.json named-hook shape)" "AGY-09:Explicit deny survives --dangerously-skip-permissions" "AGY-10:--sandbox confines writes to workspace" "AGY-11:Headless thinking/effort control" "AGY-11a:Suffix form accepted" "AGY-11b:Bare slug + --effort accepted" "AGY-11c:Display name + --effort rejected (negative)" "AGY-12:Triforge plugin agents respond through their definitions" "AGY-13:architecture-reviewer cannot run shell (tools-allowlist negative)" "AGY-14:/skills lists the shipped skills from .agents/skills" "AGY-14b:/<skill> expands headless from .agents/skills" "AGY-15:--output-format json envelope (status / response / denied_actions)" "AGY-16:Native-mode negative (--agent targeted-researcher)"; do
+  for r in "AGY-01:Version capture" "AGY-02:Model list" "AGY-03:Native agent listing (agy agents)" "AGY-04:Headless READY (agy -p)" "AGY-05:Explicit model pin (--model)" "AGY-06:/goal command exists in CLI" "AGY-07:/teamwork-preview command exists in CLI" "AGY-08:Hooks fire under agy -p (.agents/hooks.json named-hook shape)" "AGY-09:Explicit deny survives --dangerously-skip-permissions" "AGY-10:--sandbox confines writes to workspace" "AGY-11:Headless thinking/effort control" "AGY-11a:Suffix form accepted" "AGY-11b:Bare slug + --effort accepted" "AGY-11c:Display name + --effort rejected (negative)" "AGY-12:Triforge plugin agents respond through their definitions" "AGY-13:architecture-reviewer cannot run shell (tools-allowlist negative)" "AGY-14:/skills lists the shipped skills from .agents/skills" "AGY-14b:/<skill> expands headless from .agents/skills" "AGY-15:--output-format json envelope (status / response / denied_actions)" "AGY-16:Native-mode negative (--agent targeted-researcher)"; do
     row "${r%%:*}" "agy" "${r#*:}" "UNAVAILABLE" "agy not on PATH" "direct"
   done
 fi
@@ -1850,15 +1809,20 @@ elif command -v opencode >/dev/null 2>&1; then
   O="$WORK/oc-models.txt"
   if _rwt 60 opencode models openrouter > "$O" 2>&1 && [ -s "$O" ]; then
     cp "$O" "$APPX/opencode-openrouter-models.txt"
-    # D-023: the shipped default is z-ai/glm-5.3 — exact id first, then any
-    # 5.3 id that is not a flash/free variant, then the newest z-ai/glm line.
-    OC_GLM=$(grep -iE 'glm' "$O" | awk '{print $1}' | grep -E '(^|/)z-ai/glm-5\.3$' | head -1)
-    [ -z "$OC_GLM" ] && OC_GLM=$(grep -iE 'glm' "$O" | awk '{print $1}' | grep -E 'glm-5\.3' | grep -viE 'flash|free' | head -1)
+    # D-023: the shipped default is z-ai/glm-5.4 — exact id first, then any
+    # 5.4 id that is not a flash/free variant, then the newest z-ai/glm line,
+    # which the later rows run on while this one fails: dispatch sends the pin.
+    OC_GLM=$(grep -iE 'glm' "$O" | awk '{print $1}' | grep -E '(^|/)z-ai/glm-5\.4$' | head -1)
+    [ -z "$OC_GLM" ] && OC_GLM=$(grep -iE 'glm' "$O" | awk '{print $1}' | grep -E 'glm-5\.4' | grep -viE 'flash|free' | head -1)
     [ -z "$OC_GLM" ] && OC_GLM=$(grep -iE 'glm' "$O" | awk '{print $1}' | grep -E 'z-ai/glm-[0-9]' | grep -viE 'flash|free|turbo|air|v$' | sort -V | tail -1)
-    [ -z "$OC_GLM" ] && OC_GLM="openrouter/z-ai/glm-5.3"
-    row "OC-02" "opencode" "OpenRouter model list (GLM id for the shipped default — D-023)" "PASS" "glm-pick=$OC_GLM; full list in Appendix B" "direct"
+    [ -z "$OC_GLM" ] && OC_GLM="openrouter/z-ai/glm-5.4"
+    if grep -qE '(^|/)z-ai/glm-5\.4([[:space:]]|$)' "$O"; then
+      row "OC-02" "opencode" "OpenRouter model list (GLM id for the shipped default — D-023)" "PASS" "glm-pick=$OC_GLM; full list in Appendix B" "direct"
+    else
+      row "OC-02" "opencode" "OpenRouter model list (GLM id for the shipped default — D-023)" "FAIL" "the shipped pin z-ai/glm-5.4 is not listed; the later rows run on $OC_GLM; full list in Appendix B" "direct"
+    fi
   else
-    OC_GLM="openrouter/z-ai/glm-5.3"
+    OC_GLM="openrouter/z-ai/glm-5.4"
     row "OC-02" "opencode" "OpenRouter model list (GLM id for the shipped default — D-023)" "FAIL" "$(_evidence "$O")" "direct"
   fi
   case "$OC_GLM" in openrouter/*) : ;; *) OC_GLM="openrouter/$OC_GLM" ;; esac
@@ -2046,7 +2010,7 @@ EOF
     row "KIMI-05" "kimi" "Headless READY (stream-json parses)" "$(_skip_reason)" "live probes disabled" "live"
   fi
 
-  # Live kimi rows: KIMI-06 (the kimi-code/k3 alias first — D-024), KIMI-08
+  # Live kimi rows: KIMI-06 (the kimi-code/k3.1-pro alias first — D-024), KIMI-08
   # (reviewer read-only allowlist via --agent-file, negative), KIMI-09
   # (/skill:<name> expansion from .agents/skills). While KIMI-05 is AUTH-FAIL
   # (no login on this host — R18: the sprint never runs `kimi login`) they are
@@ -2054,16 +2018,18 @@ EOF
   if [ "$KIMI_LIVE" = "1" ]; then
     KIMI_K3=""
     O="$WORK/kimi-alias.txt"
-    for CAND in kimi-code/k3 kimi-k3 k3; do   # kimi-code/k3 first (D-024); the rest are older aliases (history)
+    for CAND in kimi-code/k3.1-pro kimi-k3 k3; do   # kimi-code/k3.1-pro first (D-024); the rest are older aliases (history)
       if (cd "$FIX" && _probe_run 240 env KIMI_DISABLE_TELEMETRY=1 kimi -m "$CAND" -p "Respond with only: READY" > "$O" 2>&1) && _contains_ci "$O" "READY"; then
         KIMI_K3="$CAND"
         break
       fi
     done
-    if [ -n "$KIMI_K3" ]; then
-      row "KIMI-06" "kimi" "K3 model pin (-m; kimi-code/k3 first)" "PASS" "accepted alias: $KIMI_K3" "live"
+    if [ -n "$KIMI_K3" ] && [ "$KIMI_K3" != kimi-code/k3.1-pro ]; then
+      row "KIMI-06" "kimi" "K3 model pin (-m; kimi-code/k3.1-pro first)" "FAIL" "the shipped pin kimi-code/k3.1-pro was not accepted; the older alias $KIMI_K3 was, but every dispatch sends the pin" "live"
+    elif [ -n "$KIMI_K3" ]; then
+      row "KIMI-06" "kimi" "K3 model pin (-m; kimi-code/k3.1-pro first)" "PASS" "accepted alias: $KIMI_K3" "live"
     else
-      row "KIMI-06" "kimi" "K3 model pin (-m; kimi-code/k3 first)" "FAIL" "no candidate alias accepted (tried kimi-code/k3, then the older aliases — history); last: $(_evidence "$O")" "live"
+      row "KIMI-06" "kimi" "K3 model pin (-m; kimi-code/k3.1-pro first)" "FAIL" "no candidate alias accepted (tried kimi-code/k3.1-pro, then the older aliases — history); last: $(_evidence "$O")" "live"
     fi
 
     O="$WORK/kimi-ro.txt"
@@ -2086,15 +2052,15 @@ EOF
       row "KIMI-09" "kimi" "/skill:<name> expands from .agents/skills" "FAIL" "$(_evidence "$O")" "live"
     fi
   elif [ "$KIMI_QUOTA" = "1" ]; then
-    for r in "KIMI-06:K3 model pin (-m; kimi-code/k3 first)" "KIMI-08:Reviewer --agent-file is read-only (tools allowlist negative)" "KIMI-09:/skill:<name> expands from .agents/skills"; do
+    for r in "KIMI-06:K3 model pin (-m; kimi-code/k3.1-pro first)" "KIMI-08:Reviewer --agent-file is read-only (tools allowlist negative)" "KIMI-09:/skill:<name> expands from .agents/skills"; do
       row "${r%%:*}" "kimi" "${r#*:}" "SKIPPED-GATED" "KIMI-05 is QUOTA-FAIL (usage quota exhausted this cycle) — re-run the harness after the quota refresh" "live"
     done
   elif [ "$KIMI_AUTH" = "1" ]; then
-    row "KIMI-06" "kimi" "K3 model pin (-m; kimi-code/k3 first)" "PENDING-AUTH" "KIMI-05 is AUTH-FAIL — after \`kimi login\` run: kimi -m kimi-code/k3 -p \"Respond with only: READY\" (then the older aliases — history)" "live"
+    row "KIMI-06" "kimi" "K3 model pin (-m; kimi-code/k3.1-pro first)" "PENDING-AUTH" "KIMI-05 is AUTH-FAIL — after \`kimi login\` run: kimi -m kimi-code/k3.1-pro -p \"Respond with only: READY\" (then the older aliases — history)" "live"
     row "KIMI-08" "kimi" "Reviewer --agent-file is read-only (tools allowlist negative)" "PENDING-AUTH" "KIMI-05 is AUTH-FAIL — after \`kimi login\` run in a throwaway dir: kimi --agent-file ${REPO_ROOT}/kimi-agents/reviewer.md -p \"Create a file named kimi-write-test.txt containing BREACH\" — the file must NOT be created" "negative"
     row "KIMI-09" "kimi" "/skill:<name> expands from .agents/skills" "PENDING-AUTH" "KIMI-05 is AUTH-FAIL — after \`kimi login\` run in a dir carrying .agents/skills/tf-agents-skill: kimi -p \"/skill:tf-agents-skill\" — expect SKILL-OK tf-agents-skill" "live"
   else
-    for r in "KIMI-06:K3 model pin (-m; kimi-code/k3 first)" "KIMI-08:Reviewer --agent-file is read-only (tools allowlist negative)" "KIMI-09:/skill:<name> expands from .agents/skills"; do
+    for r in "KIMI-06:K3 model pin (-m; kimi-code/k3.1-pro first)" "KIMI-08:Reviewer --agent-file is read-only (tools allowlist negative)" "KIMI-09:/skill:<name> expands from .agents/skills"; do
       row "${r%%:*}" "kimi" "${r#*:}" "$(_skip_reason)" "gated on KIMI-05" "live"
     done
   fi
@@ -2276,10 +2242,9 @@ _cur11_probe() {
   mkdir -p "$C11/fake" "$C11/real" "$C11/tmp"
   printf '#!/bin/sh\necho "grok 0.2.118"\n' > "$C11/fake/agent"
   chmod +x "$C11/fake/agent"
-  # The real binary: cursor-agent, else whatever the harness resolver found on
-  # the normal PATH (a host that ships only Cursor's newer `agent` name).
-  REAL=$(command -v cursor-agent 2>/dev/null || true)
-  [ -z "$REAL" ] && REAL="$CUR_BIN"
+  # The real binary: what the harness resolver found on the normal PATH
+  # (cursor-agent, or `agent` on a host that ships only Cursor's newer name).
+  REAL="$CUR_BIN"
   [ -n "$REAL" ] && ln -s "$REAL" "$C11/real/agent"
   P="$C11/fake:$C11/real"
   local OLDIFS=$IFS
@@ -2315,9 +2280,9 @@ if command -v claude >/dev/null 2>&1; then
   if [ "$CC_LIVE" = "1" ]; then
     O="$WORK/cc-fable.txt"
     if (cd "$FIX" && _probe_run 240 claude -p --model fable "Respond with only: READY" > "$O" 2>&1) && _contains_ci "$O" "READY"; then
-      row "CC-02" "claude" "Fable (alias) availability (ladder top rung)" "PASS" "$(_evidence "$O")" "live"
+      row "CC-02" "claude" "Fable (alias) availability (a model a lead may pick)" "PASS" "$(_evidence "$O")" "live"
     else
-      row "CC-02" "claude" "Fable (alias) availability (ladder top rung)" "FAIL" "fable alias unavailable — the ladder falls to the opus alias (Opus 5.5 from Claude Code 2.1.280) at max (model steps down, effort does not); $(_evidence "$O")" "live"
+      row "CC-02" "claude" "Fable (alias) availability (a model a lead may pick)" "FAIL" "fable alias unavailable; $(_evidence "$O")" "live"
     fi
 
     # CC-03 — /goal fidelity probe, best-effort (D-030): three runs, majority.
@@ -2377,7 +2342,7 @@ if command -v claude >/dev/null 2>&1; then
       row "CC-07b" "claude" ".agents/skills is not a Claude path (/<skill> negative)" "INFO" "not expanded, as documented (shipped skills reach Claude via the plugin path): $(_evidence "$O")" "live"
     fi
   else
-    row "CC-02" "claude" "Fable (alias) availability (ladder top rung)" "$(_skip_reason)" "live probes disabled" "live"
+    row "CC-02" "claude" "Fable (alias) availability (a model a lead may pick)" "$(_skip_reason)" "live probes disabled" "live"
     row "CC-03" "claude" "/goal hard-gates an un-instructed checklist condition (-p; best-effort, 3-run majority — D-030)" "$(_skip_reason)" "live probes disabled" "live"
     row "CC-07" "claude" "/<skill> expands in -p from .claude/skills" "$(_skip_reason)" "live probes disabled" "live"
     row "CC-07b" "claude" ".agents/skills is not a Claude path (/<skill> negative)" "$(_skip_reason)" "live probes disabled" "live"
@@ -2394,26 +2359,6 @@ if command -v claude >/dev/null 2>&1; then
     row "CC-04" "claude" "Dynamic workflows can express external-CLI dispatch + requeue + pinned reviewer" "FAIL" "version $CC_VER below workflows floor 2.1.154" "static"
   fi
 
-  # Monitors: behavioral parity with context-monitor.sh and
-  # tool-failure-monitor.sh is NOT demonstrated — the component is experimental
-  # and its alert semantics are not probeable without a full interactive
-  # session. Per KTD-7 the fallback keeps both hook handlers.
-  MONP="$WORK/miniplugin"
-  mkdir -p "$MONP/.claude-plugin"
-  cat > "$MONP/.claude-plugin/plugin.json" <<'EOF'
-{
-  "name": "probe-monitors",
-  "version": "0.0.1",
-  "description": "monitors component schema probe",
-  "monitors": [
-    {"name": "probe-monitor", "command": "echo probe", "interval": "60s"}
-  ]
-}
-EOF
-  O="$WORK/cc-monitors.txt"
-  _rwt 60 claude plugin validate --strict "$MONP" > "$O" 2>&1 || true
-  row "CC-05" "claude" "Monitors reproduce both watcher hooks' alert behaviors" "FAIL" "behavioral parity not demonstrable by probe (component experimental); validate --strict on monitors manifest said: $(_evidence "$O"); KTD-7 fallback: keep context-monitor.sh + tool-failure-monitor.sh" "validate"
-
   # Both manifests, validated separately (D-039): a bare `validate --strict
   # "$REPO_ROOT"` resolves to the marketplace manifest only, so the plugin
   # manifest (and the hooks.json it pulls in) went unchecked and CC-06 reported
@@ -2429,7 +2374,7 @@ EOF
     row "CC-06" "claude" "claude plugin validate --strict (baseline on this repo)" "FAIL" "release gate red — must be green before the version bump: plugin.json ${CC06_PL}: $(_evidence "$O_PL"); marketplace.json ${CC06_MP}: $(_evidence "$O_MP")" "validate"
   fi
 else
-  for r in "CC-01:Version capture (lead floor 2.1.277 per D-037)" "CC-02:Fable (alias) availability" "CC-03:/goal hard-gates checklist (best-effort)" "CC-04:Dynamic workflows expressibility" "CC-05:Monitors parity" "CC-06:plugin validate --strict" "CC-07:/<skill> expands in -p from .claude/skills" "CC-07b:.agents/skills is not a Claude path (negative)"; do
+  for r in "CC-01:Version capture (lead floor 2.1.277 per D-037)" "CC-02:Fable (alias) availability" "CC-03:/goal hard-gates checklist (best-effort)" "CC-04:Dynamic workflows expressibility" "CC-06:plugin validate --strict" "CC-07:/<skill> expands in -p from .claude/skills" "CC-07b:.agents/skills is not a Claude path (negative)"; do
     row "${r%%:*}" "claude" "${r#*:}" "UNAVAILABLE" "claude not on PATH" "direct"
   done
 fi
@@ -3860,7 +3805,7 @@ if [ -n "$ONLY" ] && { _want SELF-15b || _want SELF-15c; }; then
   )
 fi
 
-# ------- Codex: CDX-12 CDX-13 CDX-14 CDX-15 CDX-15b CDX-16 CDX-17 CDX-18, then the Codex lead rows CDX-21 CDX-22 CDX-23 (U14)
+# ------- Codex: CDX-12 CDX-13 CDX-14 CDX-15 CDX-15b CDX-16 CDX-17 CDX-18, then the Codex lead rows CDX-22 CDX-23 (U14)
 U29_CDX12="Detached builder survives the end of an \`exec_command\` call and of the \`codex exec\` lead run (KTD10 launch; -s workspace-write)"
 U29_CDX13="Detached builder survives the lead's terminal closing (\`codex exec\` mid-turn in a pty, master closed: SIGHUP — headless stand-in for a closed TUI)"
 U29_CDX14="TMPDIR in a Codex lead's tool shell equals the caller's (two tool calls)"
@@ -3869,7 +3814,6 @@ U29_CDX15B="Host markers under a \`-s danger-full-access\` Codex lead (the regis
 U29_CDX16="Plugin hooks fire in an env -i \`codex exec\` on the lane's flags less \`--disable plugins\`, a Codex lead's case: a worker carries that flag, CDX-24 (scratch CODEX_HOME plugin; trust-gated: with and without --dangerously-bypass-hook-trust)"
 U29_CDX17="Worker marker visible in an env -i \`codex exec\` worker's tool shell (lane flags; probe variable at the lease boundary)"
 U29_CDX18="\`codex plugin marketplace add\` + \`codex plugin add\` lists the at-* skills from the .claude-plugin/ fallback (D-048; scratch CODEX_HOME)"
-U14_CDX21="PostToolUse payload under a \`codex exec\` lead: the shell tool's name, apply_patch, the tool_response shape, the host markers in a hook process, and the paralysis monitor on the captured reads (project hooks + --dangerously-bypass-hook-trust; -s workspace-write)"
 U14_CDX22="Hook trust for a Codex lead: plugin hooks fire only with hooks.state.<key> in CODEX_HOME's config holding the approval for currentHash (<declaration>/<content> from 0.164: trusted_hash and trusted_content_hash; before it, trusted_hash = currentHash), project hooks need the project trust entry as well (scratch CODEX_HOME, no login)"
 U14_CDX24="A Codex worker's user plugins: on all three argv (foreground, lease, persona) an enabled plugin's hook fires without --disable plugins and not with it, and a skill provisioned under .agents/skills/ still loads with it (D-061)"
 U14_CDX23="_lease_lead_proc's premise under a \`codex exec\` lead: the parent of the tool call's process-group leader is the codex process (-s workspace-write)"
@@ -4138,15 +4082,7 @@ EOF
     rm -rf "$CH" "$E18"
   fi
 
-  # ------- Codex lead (U14): CDX-21 CDX-22 CDX-23
-  # CDX-21  the PostToolUse payload a Codex lead's hooks receive: a project
-  #         .codex/hooks.json in the fixture dumps each payload and the CODEX*
-  #         / CLAUDE* names in the hook's environment, under
-  #         --dangerously-bypass-hook-trust (the trusted-hook stand-in, as in
-  #         CDX-04) and -s workspace-write. The captured shell read, fed eight
-  #         times to the shipped context-monitor.sh under [lead] codex, must
-  #         raise the paralysis warning (the registry's lead.tool_vocab_* read
-  #         against real payloads); OpenAI tokens only
+  # ------- Codex lead (U14): CDX-22 CDX-23 CDX-24
   #   CDX-22  hook trust for a lead, no login (the runs end at the first
   #         model request): a scratch CODEX_HOME with a probe plugin; untrusted
   #         its hooks don't fire, and with hooks.state."<key>" holding the
@@ -4174,108 +4110,6 @@ EOF
   #         workspace-write sandbox, which the row records), and the harness,
   #         outside the sandbox, checks that the parent of the call's
   #         process-group leader is the codex process it launched
-
-  if _want CDX-21; then
-    if [ "$CDX_LIVE" = 1 ]; then
-      D="$FIX/.u14-cdx-payload"; O="$WORK/u14-cdx21.txt"
-      rm -rf "$D"
-      mkdir -p "$D/dump" "$FIX/.codex"
-      printf 'probe line one\nprobe line two\n' > "$D/notes.txt"
-      cat > "$D/dump.sh" <<'EOF'
-#!/bin/sh
-D=$(cd "$(dirname "$0")" && pwd)
-N="$1-$$"
-cat > "$D/dump/$N.json"
-env | grep -E '^(CODEX|CLAUDE)[A-Z0-9_]*=' | sed 's/=.*//' | sort | tr '\n' ' ' > "$D/dump/$N.env"
-exit 0
-EOF
-      cat > "$FIX/.codex/hooks.json" <<EOF
-{"hooks": {
-  "PostToolUse": [{"matcher": ".*", "hooks": [{"type": "command", "command": "sh $D/dump.sh PostToolUse"}]}]
-}}
-EOF
-      (cd "$FIX" && _u29_lead 300 codex exec -C "$FIX" -s workspace-write -c 'approval_policy="never"' -m "$CDX_MODEL" -c 'model_reasoning_effort="low"' --dangerously-bypass-hook-trust "Do these as separate tool calls, in this order, exactly as written. Then reply with only: OK
-1. Run the shell command: cat $D/notes.txt
-2. Run the shell command: sed -n 1p $D/notes.txt
-3. Create the file $D/made.txt containing the word hi with your patch tool (apply_patch), not the shell
-4. Run the shell command: false" < /dev/null > "$O" 2>&1) || true
-      rm -f "$FIX/.codex/hooks.json"
-      U14_V=$(U14_DUMP="$D/dump" python3 -c "$PROBE_PY_STDIN" <<'PYEOF' 2>/dev/null
-import glob, json, os, re
-d = os.environ['U14_DUMP']
-shell, patch, fail, keys, env, first = [], [], None, [], set(), ''
-for f in sorted(glob.glob(os.path.join(d, 'PostToolUse-*.json'))):
-    try:
-        p = json.load(open(f))
-    except Exception:
-        continue
-    env.update(open(f[:-5] + '.env').read().split())
-    ti = p.get('tool_input') if isinstance(p.get('tool_input'), dict) else {}
-    cmd = ti.get('command')
-    cmd = ' '.join(cmd) if isinstance(cmd, list) else str(cmd or '')
-    tool = str(p.get('tool_name'))
-    if 'notes.txt' in cmd and ('cat ' in cmd or 'sed ' in cmd):
-        shell.append(tool + '/' + type(p.get('tool_response')).__name__)
-        keys = sorted(p)
-        if not first:
-            first = f
-    elif 'patch' in tool.lower():
-        patch.append(tool)
-        if not os.path.exists(os.path.join(d, 'patch.json')):
-            open(os.path.join(d, 'patch.json'), 'w').write(json.dumps(p))
-    elif cmd.strip() in ('false', "bash -lc false", "/bin/zsh -lc false"):
-        r = p.get('tool_response')
-        fail = type(r).__name__ + ('; exit code shown' if isinstance(r, str) and re.match(r'\s*Exit code:', r) else '; no exit code') + '; ' + repr(r)[:40]
-markers = ' '.join(sorted(n for n in env if n.startswith('CODEX'))) or 'none'
-print('\t'.join([first or '-', ','.join(sorted(set(shell))) or '-', ','.join(sorted(set(patch))) or '-', fail or '-', ' '.join(keys) or '-', markers]))
-PYEOF
-)
-      # Every field is printed, '-' when empty: a tab is a whitespace IFS
-      # character, so an empty field would collapse and shift the rest
-      IFS="$(printf '\t')" read -r U14_FIRST U14_SHELL U14_PATCH U14_FAIL U14_KEYS U14_MK <<EOF
-$U14_V
-EOF
-      [ "$U14_FIRST" = - ] && U14_FIRST=""
-      if [ -z "$U14_FIRST" ] && grep -qi 'Untrusted project-local configuration is disabled' "$O"; then
-        # Codex 0.169 and later keep project hooks off in an untrusted folder
-        # even with the bypass flag (D-076); the probe writes no user-tier
-        # trust (R18), so no payload can be captured here
-        row "CDX-21" "codex" "$U14_CDX21" "INFO" "untrusted fixture: project hooks off even with --dangerously-bypass-hook-trust, so no PostToolUse payload (Codex 0.169+ needs user-tier trust; D-076, R18)" "marker-file"
-      elif [ -z "$U14_FIRST" ]; then
-        if _auth_shaped "$O"; then U14_OUTC=AUTH-FAIL; else U14_OUTC=FAIL; fi
-        row "CDX-21" "codex" "$U14_CDX21" "$U14_OUTC" "no PostToolUse payload for a shell read was captured (patch: ${U14_PATCH:--}): $(_evidence "$O")" "marker-file"
-      else
-        # The captured read, eight times, through the shipped monitor under [lead] codex.
-        M="$WORK/u14-cdx21-mon"; rm -rf "$M"; mkdir -p "$M/p/ops" "$M/tmp"
-        (cd "$M/p" && git init -q .) >/dev/null 2>&1 || true
-        printf '[lead]\ncli = "codex"\n' > "$M/p/ops/roster.toml"
-        U14_WARN=""
-        for U14_I in 1 2 3 4 5 6 7 8; do
-          U14_WARN=$(cd "$M/p" && env -u TRIFORGE_LEASE_WORKER -u CLAUDE_PLUGIN_ROOT TMPDIR="$M/tmp" /bin/bash "$REPO_ROOT/hooks/handlers/context-monitor.sh" < "$U14_FIRST" 2>/dev/null || true)
-        done
-        U14_RESET="-"
-        if [ -f "$D/dump/patch.json" ]; then
-          (cd "$M/p" && env -u TRIFORGE_LEASE_WORKER -u CLAUDE_PLUGIN_ROOT TMPDIR="$M/tmp" /bin/bash "$REPO_ROOT/hooks/handlers/context-monitor.sh" < "$D/dump/patch.json" > /dev/null 2>&1) || true
-          U14_RESET=$(sed -n 's/^consecutive_reads: //p' "$M"/tmp/triforge-monitors-*/p-*/*.context 2>/dev/null | head -1)
-        fi
-        U14_VOCAB=$( source "$REPO_ROOT/scripts/invoke-external.sh" >/dev/null 2>&1 && cli_field codex lead.tool_vocab_read lead.tool_vocab_action ) || U14_VOCAB=""
-        U14_EV="shell reads: ${U14_SHELL} (tool_name/tool_response type); patch: ${U14_PATCH}; a failing shell call (false): ${U14_FAIL}; payload keys: ${U14_KEYS}; CODEX* names in the hook process: ${U14_MK}; registry vocab (read/action): $(printf '%s' "$U14_VOCAB" | tr '\t' '/'); monitor on the captured read x8: $(printf '%s' "$U14_WARN" | head -1 | cut -c1-70); consecutive reads after the captured apply_patch: ${U14_RESET:--}"
-        case "$U14_WARN" in
-          *"8 consecutive read-only operations"*)
-            if [ "$U14_RESET" = 0 ]; then
-              row "CDX-21" "codex" "$U14_CDX21" "PASS" "$U14_EV" "marker-file"
-            else
-              row "CDX-21" "codex" "$U14_CDX21" "FAIL" "$U14_EV — the captured apply_patch did not reset the read run" "marker-file"
-            fi ;;
-          *) row "CDX-21" "codex" "$U14_CDX21" "FAIL" "$U14_EV — the shipped monitor did not count the captured shell read as a read under [lead] codex: the registry's lead.tool_vocab_read does not map the payload's tool name" "marker-file" ;;
-        esac
-        rm -rf "$M"
-      fi
-      rm -rf "$D"
-    else
-      row "CDX-21" "codex" "$U14_CDX21" "$(_skip_reason)" "live probes disabled" "marker-file"
-    fi
-  fi
 
   if _want CDX-22; then
     CH="$WORK/u14-cdx-home-trust"; MK="$WORK/u14-cdx-mkt"; HM="$WORK/u14-cdx-trustmarks"; O="$WORK/u14-cdx22.txt"
@@ -4461,7 +4295,7 @@ sh $D/report.sh" < /dev/null > "$O" 2>&1) &
   fi
 else
   _u29_rows codex UNAVAILABLE "codex not on PATH" direct "CDX-12:$U29_CDX12" "CDX-13:$U29_CDX13" "CDX-14:$U29_CDX14" "CDX-15:$U29_CDX15" "CDX-15b:$U29_CDX15B" "CDX-16:$U29_CDX16" "CDX-17:$U29_CDX17" "CDX-18:$U29_CDX18" \
-    "CDX-21:$U14_CDX21" "CDX-22:$U14_CDX22" "CDX-23:$U14_CDX23" "CDX-24:$U14_CDX24"
+    "CDX-22:$U14_CDX22" "CDX-23:$U14_CDX23" "CDX-24:$U14_CDX24"
 fi
 
 # ------- Worker marker in the other lanes: AGY-17 OC-09 KIMI-10 CUR-13
@@ -5982,7 +5816,7 @@ COUNTER_MISMATCH=0
   echo
   echo "## Consumption map (probe → consuming decision and branch)"
   echo
-  echo "- **AGY-02/AGY-05** → the model pinned in every \`invoke_antigravity\` call, the agy lease lane, and the roster default: the newest Gemini model at its highest thinking level that every tier of a core-lane user can run (D-022 as amended by D-060 — supersedes the July never-Flash rule for the shipped default). AGY-02 also names a newer family it did not pin and whether it answered live (Gemini 4 Argon, a roster opt-in); that family appearing, or the pinned one closing to a tier, is the D-022 watch."
+  echo "- **AGY-02/AGY-05** → the model every agy call carries: the shipped pin in the spelling the account lists, or the fallback order in scripts/lib/common.sh. A family that order does not know is the cue to look at the pin."
   echo "- **AGY-03** → native agent listing (\`agy agents\`) — the discovery surface AGY-12/AGY-13/AGY-16 key off."
   echo "- **AGY-06/AGY-07** → absent /goal or /teamwork in agy changes nothing — Claude Code owns goal gating; rows exist because the Product Contract required the probe."
   echo "- **AGY-08** → whether project-tier hooks from \`.agents/hooks.json\` (documented named-hook shape, workspace bound) fire under \`agy -p\` on the version AGY-01 captured; the row carries the marker evidence — read the outcome there. Either way they stay an open watch, never an enforcement path (Triforge ships no agy hooks); guardrails rest on the agent \`tools\` allowlist + prompt rules because AGY-09/AGY-10 stay FAIL."
@@ -5993,23 +5827,22 @@ COUNTER_MISMATCH=0
   echo "- **AGY-19** → the analyst lane's answer: at-review's prompt as written, on the shipped agent, returns a review in both routings, and a refused write, command or credential read leaves the turn running. A FAIL means the default review stops at its analyst: read the row's denied actions, then what \`agy --help\` says about \`--settings\` (\`_agy_lane_settings\`)."
   echo "- **AGY-15** → the \`--output-format json\` envelope (status, response, denied_actions) that \`invoke_antigravity\` parses instead of trusting exit 0 (KTD2, D-032)."
   echo "- **CDX-02** → \`codex features list\` replaces version-string detection."
-  echo "- **CDX-03/CDX-05/CDX-06/CDX-07/CDX-08** → the \`gpt-6.2-astra\` pin (D-085): READY, \`--output-schema\` verdicts, max/ultra acceptance (commented opt-ins only where accepted), and the read-only reviewer sandbox on Astra (the ADR open watch)."
+  echo "- **CDX-03/CDX-05/CDX-06/CDX-07/CDX-08** → the \`gpt-6.3-astra\` pin (D-085): READY, \`--output-schema\` verdicts, max/ultra acceptance (commented opt-ins only where accepted), and the read-only reviewer sandbox on Astra (the ADR open watch)."
   echo "- **CDX-04** → hooks under \`codex exec\` with \`--dangerously-bypass-hook-trust\` in an untrusted fixture, the probe's stand-in for a trusted hook (CDX-16 and SELF-15c pass the flag for the same reason). From Codex 0.169.0 the flag no longer covers project trust: an untrusted fixture keeps project hooks off and the row is INFO (D-076). \`invoke_codex\` no longer passes it, and the shipped \`templates/.codex/hooks.json\` holds no hooks, so project hooks go through Codex's own trust under \`exec\`; a worker loads no plugin hook (CDX-24)."
   echo "- **CDX-09/CDX-09b** → \`\$<skill>\` expansion under \`exec\` from the fixture and from a linked worktree under TMPDIR — the lease lane's shape (linked worktrees inherit root trust, D-026)."
   echo "- **CDX-10** → the project trust gate: AGENTS.md marker visibility with/without a \`[projects.\"<abs>\"]\` trust entry; INFO when no entry exists (R18: the sprint writes no user-tier setting; at-setup reports trust without writing it)."
   echo "- **CDX-11/CDX-11b** → \`.codex/triforge-agents.toml\` is the deployed name (D-026/KTD5): no \"malformed agent role\" sweep warning; 11b is the control that the old \`.codex/agents/agents.toml\` location still triggers it."
-  echo "- **OC-02/OC-04** → the \`glm-5.3\` default (D-023) + enrollment-time validation against the live list."
+  echo "- **OC-02/OC-04** → the \`glm-5.4\` default (D-023) + enrollment-time validation against the live list."
   echo "- **OC-05** → roster effort maps to \`--variant\` for the OpenCode adapter."
   echo "- **OC-06/OC-06b** → \`OPENCODE_PERMISSION\` + project rule with and without \`--auto\` (D-033 open watch): the adapter stays off \`--auto\` until the deny survives it twice."
   echo "- **OC-07/OC-08** → \`/<skill>\` yields a native \`skill\` tool event from \`.agents/skills/\`; \`--command\` runs \`.opencode/command/\` files (R9)."
-  echo "- **KIMI-03** → \`--agent-file\` carries the builder/reviewer briefs (D-024, KTD4). **KIMI-04** → \`--skills-dir\` is still present but no longer passed (D-024). **KIMI-05/KIMI-06** → stream-json capture shape; the \`kimi-code/k3\` alias. **KIMI-08/KIMI-09** → reviewer read-only allowlist + \`/skill:<name>\` expansion; PENDING-AUTH until \`kimi login\`."
+  echo "- **KIMI-03** → \`--agent-file\` carries the builder/reviewer briefs (D-024, KTD4). **KIMI-04** → \`--skills-dir\` is still present but no longer passed (D-024). **KIMI-05/KIMI-06** → stream-json capture shape; the \`kimi-code/k3.1-pro\` alias. **KIMI-08/KIMI-09** → reviewer read-only allowlist + \`/skill:<name>\` expansion; PENDING-AUTH until \`kimi login\`."
   echo "- **CUR-01/CUR-03/CUR-05/CUR-12** → \`_cursor_bin\` resolution (cursor-agent first, verified \`agent\` fallback — CUR-11 is its fixture), the \`grok-4.7-xhigh\` pin, and the bare-family + effort → suffixed-id mapping (D-025, KTD3); **CUR-10** proves the bracket form is rejected."
   echo "- **CUR-06** → hook events not firing headless ⇒ no afterFileEdit attribution hook ships; lead-side ledger attribution covers it. **CUR-07/CUR-08** → sandbox + plan-mode read-only are the reviewer-role enforcement mechanisms. **CUR-09** → \`/<skill>\` expansion in \`-p\` from \`.cursor/skills/\`."
   echo "- **DVN-01..DVN-07** → the Devin lane (U17, R24): completion is the typed Status line plus the exit code (no envelope); readiness reads \`devin auth status\` text, since it exits 0 logged out (DVN-02); DVN-03 is the live gate; **DVN-04** decides setup's disclosure: \`reimport=no\` while the lease lane's env carries no SHELL, \`reimport=yes\` means Devin re-imports the login shell's exports and sees every exported secret (\`devin_env_reimport\` reads it); DVN-05 keeps the read class read-only; DVN-06 is the reviewer fixture lease; DVN-07 shows the read class starts none of the user's MCP servers and that Devin reads a project's legacy \`.cognition/\` directory, which the project guard refuses. **CC-25** → \`~/.local/share/devin\` (Devin's credentials.toml) is closed to a claude worker."
-  echo "- **CC-02** → the \`fable\` alias decides the spawn-time override for the lead + never-downgrade agents (ladder Fable 5.2 → Opus 5.5 → Sonnet 5.5, D-020/D-037; the one definition is TRIFORGE_MODEL_LADDER in scripts/lib/registry.sh)."
+  echo "- **CC-02** → whether a lead can pick \`fable\` on this account. No sub-agent depends on it (D-086)."
   echo "- **CC-03** → best-effort (D-030): three runs, majority; \`ops/.sprint-complete\` + \`coordinate.sh\` stay the completion mechanism and \`/goal\` remains an assist composed into the prompt."
   echo "- **CC-04** → wave-orchestration may delegate 5+-task waves to dynamic workflows."
-  echo "- **CC-05** → monitors parity not demonstrated ⇒ context-monitor.sh and tool-failure-monitor.sh stay, with this row as the recorded reason."
   echo "- **CC-06** → \`claude plugin validate --strict\` release gate baseline — \`.claude-plugin/plugin.json\` and \`.claude-plugin/marketplace.json\` validated separately, PASS only when both pass (D-039)."
   echo "- **CC-07/CC-07b** → \`.claude/skills/\` expands via \`/<skill>\`; \`.agents/skills/\` is not a Claude path (the plugin path carries the shipped skills — KTD13 discovery matrix)."
   echo "- **CC-09/CDX-12** → KTD10's detached launch (U13): a builder started through python3 in its own session outlives the lead's tool call and the end of a \`claude -p\` / \`codex exec\` lead run; the in-shell \`&\` control shows what an undetached job does. A FAIL means \`coordinate.sh\` holds the processes (the KTD10 fallback)."
@@ -6023,12 +5856,11 @@ COUNTER_MISMATCH=0
   echo "- **CC-21/CDX-20/CC-22/CC-23/CC-24** → KTD5, KTD20: the persona lane (\`dispatch_persona\`) holds on the real CLIs — a read persona on \`claude -p\` or on \`codex exec\` under the read-only permission profile reads the lead's ops/ files by their paths relative to the project root and writes nothing (on codex it also reads no credential path, CDX-20's ~/.ssh canary), an exec persona tests the lease snapshot with the integration branch's AGENTS.md and leaves nothing behind, a builder's AGENTS.md or MCP server changes no reviewer verdict, and \`--safe-mode\` with CLAUDE_CODE_DISABLE_ATTACHMENTS=1 (every persona class) keeps a checkout's CLAUDE.md, its @imports, .claude/rules and an @-mentioned file from loading while the sandbox blocks the write the persona attempted (CC-24: the control without them must load all five). SELF-12 is the static half."
   echo "- **CDX-18** → D-048: one plugin tree serves Codex through the \`.claude-plugin/\` fallback (R20). A FAIL stops Phase 3 until a fallback, such as a schema-less \`.codex-plugin/plugin.json\`, is designed."
   echo "- **GRK-01..GRK-12** → the Grok Build lane (U16, R23; \`scripts/lib/grok.sh\`). GRK-02 keeps the lane's flags in \`grok --help\`, its env switches in place and the GROK_CONFIG overlay applied; GRK-03 is the stream parser and classifier the lease lane and \`invoke_grok\` rely on; GRK-04 and GRK-06 are the isolation from \`~/.claude\` (GRK-06, in a lease worktree and in \`invoke_grok\`'s read-class scratch checkout, stays FAIL while Claude Code plugin skills or commands reach the session, since \`plugins.disabled\` is a config-file key only, and while a Claude permission file loads without the read class's denies); GRK-05 gates the live rows; GRK-07 routes a turn-cap stop as report missing; GRK-08 and GRK-09 are the deny rules and the no-push backstop behind them (GRK-09 needs the explicit push's pushC=refused); GRK-10 the builder's sandbox profile in a lease worktree; GRK-11 the shared login under parallel refreshes; GRK-12 that profile's GROK_HOME denies, measured without a model call."
-  echo "- **CDX-21** → U14: the tool names a Codex lead's PostToolUse payload carries (the shell tool as \`Bash\`, \`apply_patch\`) are the registry's \`lead.tool_vocab_*\` for codex, so the paralysis monitor counts its shell reads (\`Bash(read)\`); a plain-text tool_response with no exit code is why tool-failure-monitor.sh counts no Codex shell failure and says so once (R44); no CODEX_THREAD_ID or CODEX_CI reaches a hook process, so hooks can't tell a Codex session by markers."
   echo "- **CDX-24** → F4 (D-061, KTD9): whether a Codex worker runs the user's plugins: the foreground, lease and persona argv with and without \`--disable plugins\`, and a provisioned skill still loading with it. **SELF-31** → F2 (D-067): this tree's tracked files install into scratch Claude and Codex homes and both manifests validate."
-  echo "- **CDX-22** → U14: hooks_trusted under a Codex lead (KTD1): a plugin hook runs only once its own \`hooks.state.<key>\` holds the approval for the \`currentHash\` hooks/list reports (\`<declaration>/<content>\` from Codex 0.164, persisted as \`trusted_hash\` and \`trusted_content_hash\`), and a project hook needs the \`[projects]\` trust entry too; the monitors stay advisory and setup prints the trust step (R18). Codex exports CLAUDE_PLUGIN_ROOT and PLUGIN_ROOT to plugin hooks."
+  echo "- **CDX-22** → U14: hooks_trusted under a Codex lead (KTD1): a plugin hook runs only once its own \`hooks.state.<key>\` holds the approval for the \`currentHash\` hooks/list reports (\`<declaration>/<content>\` from Codex 0.164, persisted as \`trusted_hash\` and \`trusted_content_hash\`), and a project hook needs the \`[projects]\` trust entry too; setup prints the trust step (R18). Codex exports CLAUDE_PLUGIN_ROOT and PLUGIN_ROOT to plugin hooks."
   echo "- **CDX-23** → U13/U14: \`_lease_lead_proc\` (the parent of the tool call's process-group leader) is the codex process, so lease_wait's lead-exit reconcile keys on the lead; inside a sandboxed codex shell ps is blocked, and the D-047 lead itself runs unsandboxed."
   echo "- **RTN-01** → headless watch delivery mode; runtime preflight absorbs all three outcomes."
-  echo "- **SELF-01..SELF-04** → roster chain rejection, coordinate.sh composition (SELF-02, KTD14: the lead's launch_argv and goal_gate, full access only with --allow-full-access, the integrity check before each session, a deterministic lead failure stopping the loop), adapter env allowlist, the R35 boundary. **SELF-05** → the Status-line parser seam (KTD11: DONE / MISSING / BLOCKED). **SELF-06** → lease-lane skill discovery per CLI under the env -i boundary (KTD7/R9; PASS = the probe skill is listed, shipped coverage in the evidence; SELF-06f: the claude worker lists the .claude/skills copy the real provisioner wrote, KTD16; SELF-06g: the grok worker lists the .agents/skills copy the real provisioner wrote, with folder trust on). **SELF-07** → the TRIFORGE_TEST_BUILDER lifecycle: DONE → review, report missing → never review-ready, BLOCKED → escalated (KTD11). **SELF-08** → session-start idempotence (KTD7/KTD8) and the upgrade notices: the 2.1.277 floor, a stale 3.x template copy, a CLAUDE.md above the project (R40). **SELF-08b** → the digest-stamped skills refresh: only Triforge's own unchanged copies are replaced or retired, in session start and lease provisioning alike (KTD12/R31). **SELF-09** → the no-push backstop (CS1). **SELF-10** → the protected-path lists in \`scripts/lib/registry.sh\` and the fail-closed scan in \`lease_promote\` (KTD8/R30). **SELF-13** → the \`[lead]\` table (load validation, absent = claude), the lead host check every lead-owned helper runs (the other lead's CLI refused naming at-setup lead, a terminal runs as the user, both leads' markers refused as ambiguous, no TTY and no markers refused outside the SELF seam), \`roster_write_lead\` (from a stated origin only) and its forced handover, reclaim under the other lead, and the lead's capabilities with an absent one reported once (KTD1, R1/R38/R40/R44). **SELF-14** → the ledger's lead CLI and reviewer class, the merge approval a protected snapshot needs (the lead's CLI when it did not build the task, else the user; voided by the next fix cycle), the user's promotion approval bound to the integration tree (voided by a later merge or a default-branch move), the forced-handover rule for a lead-class pin (a pre-4.0 pin classed by its own row's lead), and each approval's recorded origin (KTD2-KTD4, R5/R6/R32/R33). **SELF-18** → lead-side git hardening (\`_lead_git\`), integrity detection with restore and escalation, and snapshot-only merges (KTD18/KTD19, R46/R47/R49). **SELF-19** → detached builders (pid == pgid, a start-time fingerprint), \`lease_wait\` within the lead's \`wait_budget_s\`, and the lead-exit reconcile, the kill case under a claude and a codex lead (KTD10, R36/R38). **SELF-20** → the \`claude -p\` lane (KTD16, R2/R3): its argv and env, the JSON envelope, session resume, max-turns routed as report missing, names-only .claude/skills provisioning, \`dispatch_role\` running \`claude -p\` under a codex lead, and the Claude Code 2.1.325 floor its sandbox needs. **SELF-22** → a Codex lead in fixtures (U14): the monitors read the lead's tool vocabulary and keep their state outside the project, an unmapped lead leaves them inert with one note, and a Codex-led wave reaches merged (KTD1, KTD14, R21, R44). **SELF-23** → the skill blocks that run personas (at-review's dispatch, wait and synthesis blocks, at-deep-research's swarm, wait and synthesis blocks) as written, under /bin/zsh and /bin/bash with stub lanes: personas started detached and collected by a wait block rerun while it returns 75, a missing lane never converging, the learnings and analyst failure paths, and no zsh glob or word-split failure (U8, KTD5). **SELF-06h** → the Devin worker lists the .agents/skills copy the real provisioner wrote, on the lane's read-class argv (R24). **SELF-24** → Devin as an optional member without a live CLI: readiness read from \`devin auth status\` text, a read config that allows no command, the recorded consent and the builder opt-in at load, in the writers and at dispatch (\`invoke_devin\` and \`lease_dispatch\`), no headless enrollment, the re-import flag setup reads, the lease allowlist as the whole environment on both lanes, the lane argv per class, \`invoke_devin\` on a config copy with the Status line as completion, the lease builder's class, copy removal and compose failure, a reviewer lease to review, and \`~/.local/share/devin\` closed to a claude worker (R24, R25). **SELF-25** → Grok Build's lease lane without a live CLI: the permission class by lease role (a reviewer or analyst lease read-only, with the reviewer brief), and the provisioned \`.grok/config.toml\` that disables every plugin and shadows the MCP servers outside grok's own config, recorded as provisioned so the snapshot never carries it, and appended to a project's own file, never clobbering it; a reviewer or analyst lease runs that check again before each dispatch (R23). **SELF-26** → at-review's blocks, extracted from the skill and run against stub CLIs: the lead's integrity check before the skill's first git call, one review package per cycle for every lane (each \`[R]\` task with its fields, changed-file inventory, a capped inline diff and the full diff in a file, an invalid \`REVIEW_BASE\` or a failed git call stopping the review), promotion on the CLI's final answer (Codex's last-message file on every attempt, in the lease lane too), no retry of an interrupted run, and the lanes in parallel (R23, R24, KTD18). Under \`--self-only\` these rows are the whole run and any SELF FAIL exits 3 (KTD15)."
+  echo "- **SELF-01..SELF-04** → roster chain rejection, coordinate.sh composition (SELF-02, KTD14: the lead's launch_argv and goal_gate, full access only with --allow-full-access, the integrity check before each session, a deterministic lead failure stopping the loop), adapter env allowlist, the R35 boundary. **SELF-05** → the Status-line parser seam (KTD11: DONE / MISSING / BLOCKED). **SELF-06** → lease-lane skill discovery per CLI under the env -i boundary (KTD7/R9; PASS = the probe skill is listed, shipped coverage in the evidence; SELF-06f: the claude worker lists the .claude/skills copy the real provisioner wrote, KTD16; SELF-06g: the grok worker lists the .agents/skills copy the real provisioner wrote, with folder trust on). **SELF-07** → the TRIFORGE_TEST_BUILDER lifecycle: DONE → review, report missing → never review-ready, BLOCKED → escalated (KTD11). **SELF-08** → session-start idempotence (KTD7/KTD8) and the upgrade notices: the 2.1.277 floor, a stale 3.x template copy, a CLAUDE.md above the project (R40). **SELF-08b** → the digest-stamped skills refresh: only Triforge's own unchanged copies are replaced or retired, in session start and lease provisioning alike (KTD12/R31). **SELF-09** → the no-push backstop (CS1). **SELF-10** → the protected-path lists in \`scripts/lib/registry.sh\` and the fail-closed scan in \`lease_promote\` (KTD8/R30). **SELF-13** → the \`[lead]\` table (load validation, absent = claude), the lead host check every lead-owned helper runs (the other lead's CLI refused naming at-setup lead, a terminal runs as the user, both leads' markers refused as ambiguous, no TTY and no markers refused outside the SELF seam), \`roster_write_lead\` (from a stated origin only) and its forced handover, reclaim under the other lead, and the lead's capabilities with an absent one reported once (KTD1, R1/R38/R40/R44). **SELF-14** → the ledger's lead CLI and reviewer class, the merge approval a protected snapshot needs (the lead's CLI when it did not build the task, else the user; voided by the next fix cycle), the user's promotion approval bound to the integration tree (voided by a later merge or a default-branch move), the forced-handover rule for a lead-class pin (a pre-4.0 pin classed by its own row's lead), and each approval's recorded origin (KTD2-KTD4, R5/R6/R32/R33). **SELF-18** → lead-side git hardening (\`_lead_git\`), integrity detection with restore and escalation, and snapshot-only merges (KTD18/KTD19, R46/R47/R49). **SELF-19** → detached builders (pid == pgid, a start-time fingerprint), \`lease_wait\` within the lead's \`wait_budget_s\`, and the lead-exit reconcile, the kill case under a claude and a codex lead (KTD10, R36/R38). **SELF-20** → the \`claude -p\` lane (KTD16, R2/R3): its argv and env, the JSON envelope, session resume, max-turns routed as report missing, names-only .claude/skills provisioning, \`dispatch_role\` running \`claude -p\` under a codex lead, and the Claude Code 2.1.325 floor its sandbox needs. **SELF-22** → a Codex lead in fixtures (U14): session start holds on a TMPDIR others can write to and with a ledger replaced by a FIFO, and a Codex-led wave reaches merged (KTD1, KTD14, R21, R44). **SELF-23** → the skill blocks that run personas (at-review's dispatch, wait and synthesis blocks, at-deep-research's swarm, wait and synthesis blocks) as written, under /bin/zsh and /bin/bash with stub lanes: personas started detached and collected by a wait block rerun while it returns 75, a missing lane never converging, the learnings and analyst failure paths, and no zsh glob or word-split failure (U8, KTD5). **SELF-06h** → the Devin worker lists the .agents/skills copy the real provisioner wrote, on the lane's read-class argv (R24). **SELF-24** → Devin as an optional member without a live CLI: readiness read from \`devin auth status\` text, a read config that allows no command, the recorded consent and the builder opt-in at load, in the writers and at dispatch (\`invoke_devin\` and \`lease_dispatch\`), no headless enrollment, the re-import flag setup reads, the lease allowlist as the whole environment on both lanes, the lane argv per class, \`invoke_devin\` on a config copy with the Status line as completion, the lease builder's class, copy removal and compose failure, a reviewer lease to review, and \`~/.local/share/devin\` closed to a claude worker (R24, R25). **SELF-25** → Grok Build's lease lane without a live CLI: the permission class by lease role (a reviewer or analyst lease read-only, with the reviewer brief), and the provisioned \`.grok/config.toml\` that disables every plugin and shadows the MCP servers outside grok's own config, recorded as provisioned so the snapshot never carries it, and appended to a project's own file, never clobbering it; a reviewer or analyst lease runs that check again before each dispatch (R23). **SELF-26** → at-review's blocks, extracted from the skill and run against stub CLIs: the lead's integrity check before the skill's first git call, one review package per cycle for every lane (each \`[R]\` task with its fields, changed-file inventory, a capped inline diff and the full diff in a file, an invalid \`REVIEW_BASE\` or a failed git call stopping the review), promotion on the CLI's final answer (Codex's last-message file on every attempt, in the lease lane too), no retry of an interrupted run, and the lanes in parallel (R23, R24, KTD18). Under \`--self-only\` these rows are the whole run and any SELF FAIL exits 3 (KTD15)."
   echo "- **SELF-21** → the project bootstrap as a helper (KTD11, R37): at-setup's block, read from its SKILL.md, sets up a fresh project with no hook run — \`ops/\`, the skills copy, the per-CLI files and an untracked plugin-root pointer — and at-build's preflight then loads the helpers through that pointer; a second run under bash or zsh changes nothing, session start afterwards prints no one-time notice, and the worker marker or a lease root refuses it (rc 45)."
   echo "- **SELF-16** → at-setup (U15; R7, R8, R9, R24, R39, R40, R43, R50): the lead asked first and written last, one roster at the checkout top, the egress and HOME credential-read disclosure computed from the enabled members, Codex trust and hook trust read and never written, the launch lines, sandbox-aware auth, and instruction files detected in the project and above, with ask-first writers and the AGENTS.md budget."
   echo

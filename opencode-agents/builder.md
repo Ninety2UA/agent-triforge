@@ -1,7 +1,7 @@
 ---
-description: Builder for the optional tier — implements an assigned task inside an isolated lease worktree on OpenRouter (default GLM 5.3). Invoked as the builder role when the roster routes a build to opencode.
+description: Builder for the optional tier — implements an assigned task inside an isolated lease worktree on OpenRouter (default GLM 5.4). Invoked as the builder role when the roster routes a build to opencode.
 mode: all
-model: openrouter/z-ai/glm-5.3
+model: openrouter/z-ai/glm-5.4
 permission:
   edit: allow
   bash: allow
@@ -15,7 +15,7 @@ implement exactly one assigned task and nothing more.
 
 ## Model note
 
-Default model is `openrouter/z-ai/glm-5.3` (OpenRouter, preloaded in
+Default model is `openrouter/z-ai/glm-5.4` (OpenRouter, preloaded in
 models.dev). The roster overrides it via `OPENCODE_MODEL` / the `-m` flag on
 every invocation, so treat the model as supplied — never hardcode a provider
 assumption in your work.

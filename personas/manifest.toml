@@ -27,43 +27,43 @@
 
 [personas.architecture-strategist]
 class = "read"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 10
 
 [personas.best-practices-researcher]
 class = "read-web"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 150
 
 [personas.bug-reproduction-validator]
 class = "exec"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 10
 
 [personas.code-simplicity-reviewer]
 class = "read"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 8
 
 [personas.continuous-reviewer]
 class = "exec"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 15
 
 [personas.convention-enforcer]
 class = "read"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 8
 
 [personas.deployment-verifier]
 class = "exec"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 12
 
@@ -75,31 +75,31 @@ max_turns = 8
 
 [personas.framework-docs-researcher]
 class = "read-web"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 80
 
 [personas.git-history-analyzer]
 class = "exec"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 10
 
 [personas.integration-verifier]
 class = "exec"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 10
 
 [personas.learnings-researcher]
 class = "read"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 8
 
 [personas.performance-oracle]
 class = "read"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 10
 
@@ -111,13 +111,13 @@ max_turns = 10
 
 [personas.pr-comment-resolver]
 class = "lease"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 20
 
 [personas.research-synthesizer]
 class = "read"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 8
 
@@ -135,6 +135,6 @@ max_turns = 30
 
 [personas.test-gap-analyzer]
 class = "exec"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 10

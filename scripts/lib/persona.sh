@@ -38,10 +38,7 @@ fi
 # Model and effort come from the ladder's single source (KTD22): the rungs of
 # TRIFORGE_MODEL_LADDER (registry.sh), parsed here and never restated. The
 # first rung is the tier "top"; every other rung is named <model>-<effort>
-# after its own two values. "top" is the first rung's model at its effort when
-# the newest probe record (latest_probe_record) shows CC-02 PASS, otherwise the
-# model the rung names as its fallback, at the same effort (the model steps
-# down, the effort does not). A never-downgrade persona — never_downgrade =
+# after its own two values. A never-downgrade persona — never_downgrade =
 # true, or named in the ladder's "Never downgrade" sentence — always runs at
 # "top" on claude: a request for a lower rung, another model or another CLI is
 # refused (64), and with claude off PATH it blocks (69) naming the registry's
@@ -185,8 +182,7 @@ fi
 # registry's reading of the ladder and the manifest rules (_LADDER_PY) and its
 # install fix (_INSTALL_FIX_PY). The environment carries PR_WHO (the helper
 # named in messages), PR_MANIFEST, PR_NAME, PR_MODEL and PR_CLI (what the
-# caller asked for, "" for nothing), PR_LADDER (TRIFORGE_MODEL_LADDER), PR_TOP
-# (1 when the top rung's own model is available here), PR_CLAUDE and PR_CODEX
+# caller asked for, "" for nothing), PR_LADDER (TRIFORGE_MODEL_LADDER), PR_CLAUDE and PR_CODEX
 # (1 when the binary is on PATH) and PR_CODEX_MODEL (CODEX_MODEL, "" for the
 # registry's), and PR_MODE: "prompt" stops after the entry is checked
 # (persona_prompt), any lease or agent-team persona included. Prints one line
@@ -266,7 +262,7 @@ if cls == "agent-team":
 req_model, req_cli = env["PR_MODEL"], env["PR_CLI"]
 have = {"claude": env["PR_CLAUDE"] == "1", "codex": env["PR_CODEX"] == "1"}
 top = rungs[0]
-top_model = top.model if env["PR_TOP"] == "1" else top.fallback
+top_model = top.model
 guarded = nd or name in trio
 note = "-"
 if req_cli not in ("", "claude", "codex"):
@@ -308,18 +304,9 @@ if req_model and req_model not in tiers:
     model = req_model
 else:
     rung = tiers.get(req_model, rung)
-    model = top_model if rung.name == "top" else rung.model
+    model = rung.model
 print("\t".join([cls, "claude", model, rung.effort, str(mt), "false", note]))
 '
-
-# _persona_top_available — 0 when the top rung's own model is available on this
-# host: the newest probe record (latest_probe_record) shows CC-02 PASS.
-_persona_top_available() {
-  local REC
-  REC=$(latest_probe_record 2>/dev/null) || return 1
-  [ -f "$REC" ] || return 1
-  grep -Eq '^\|[[:space:]]*CC-02[[:space:]]*\|[^|]*\|[^|]*\|[^|]*PASS' "$REC"
-}
 
 # _persona_resolve <who> <persona> <model> <cli> [prompt] — resolve a persona
 # (call it directly, never in $(...)): sets _PR_CLASS, _PR_CLI, _PR_MODEL,
@@ -327,7 +314,7 @@ _persona_top_available() {
 # else the message on stderr and _PERSONA_PY's rc (a name that is not one, 64).
 # With "prompt" it only checks the manifest entry and sets _PR_CLASS.
 _persona_resolve() {
-  local WHO=$1 NAME=$2 MODE=${5:-} TOP=0 HC=0 HX=0 OUT RC=0 TAB
+  local WHO=$1 NAME=$2 MODE=${5:-} HC=0 HX=0 OUT RC=0 TAB
   TAB=$(printf '\t')
   _PR_CLASS="" _PR_CLI="" _PR_MODEL="" _PR_EFFORT="" _PR_TURNS="" _PR_GUARDED="" _PR_NOTE=""
   case "$NAME" in
@@ -339,10 +326,9 @@ _persona_resolve() {
   if [ "$MODE" != prompt ]; then
     if command -v claude >/dev/null 2>&1; then HC=1; fi
     if command -v codex >/dev/null 2>&1; then HX=1; fi
-    if _persona_top_available; then TOP=1; fi
   fi
   OUT=$(PR_WHO="$WHO" PR_MANIFEST="${_TRIFORGE_PLUGIN_ROOT}/personas/manifest.toml" PR_NAME="$NAME" PR_MODEL="$3" PR_CLI="$4" \
-        PR_LADDER="$TRIFORGE_MODEL_LADDER" PR_TOP="$TOP" PR_CLAUDE="$HC" PR_CODEX="$HX" PR_CODEX_MODEL="${CODEX_MODEL:-}" PR_MODE="$MODE" \
+        PR_LADDER="$TRIFORGE_MODEL_LADDER" PR_CLAUDE="$HC" PR_CODEX="$HX" PR_CODEX_MODEL="${CODEX_MODEL:-}" PR_MODE="$MODE" \
         python3 -c "$_PERSONA_PY") || RC=$?
   if [ "$RC" -ne 0 ]; then return "$RC"; fi
   IFS="$TAB" read -r _PR_CLASS _PR_CLI _PR_MODEL _PR_EFFORT _PR_TURNS _PR_GUARDED _PR_NOTE <<PERSONA_RESOLVE_EOF
@@ -727,18 +713,18 @@ _persona_project_root() {
 
 # _persona_default_timeout <effort> <max_turns> — dispatch_persona's --timeout
 # when the call names none: max_turns times a per-turn budget by effort (max
-# 300 s, xhigh 200 s, high 120 s, any other 60 s), and 600 s at least. A timeout
+# 300 s, xhigh 200 s, high and medium 120 s, any other 60 s), and 600 s at least. A timeout
 # fails the review that dispatched the persona. Measured on Claude Code 2.1.291
 # with the same top-tier persona (opus at max) and the same 400-line diff
 # twice: 320 s over 8 turns, and once over 900 s, where one thinking turn alone
 # took 761 s; haiku persona runs took 4 to 9 s. So the budget follows the
-# effort and the persona's own turn cap, uncapped: at xhigh the researchers'
-# 150 and 80 turns give 30000 s and 16000 s (repo mining used up to 107 turns on
+# effort and the persona's own turn cap, uncapped: at medium the researchers'
+# 150 and 80 turns give 18000 s and 9600 s (repo mining used up to 107 turns on
 # 2026-11-23), and a stuck run costs the lead no more than a persona_stop,
 # since persona_wait returns inside its wait budget however long the run has.
 _persona_default_timeout() {
   local PER=60 T
-  case "${1:-}" in max) PER=300 ;; xhigh) PER=200 ;; high) PER=120 ;; esac
+  case "${1:-}" in max) PER=300 ;; xhigh) PER=200 ;; high | medium) PER=120 ;; esac
   T=$((PER * ${2:-10}))
   if [ "$T" -lt 600 ]; then T=600; fi
   printf '%s\n' "$T"

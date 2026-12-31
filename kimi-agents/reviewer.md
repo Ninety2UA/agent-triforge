@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Optional-tier cross-reviewer — read-only logic/security review on Kimi Code (default model kimi-code/k3); findings in the shared vocabulary for the lead to merge into ops/REVIEW_KIMI.md. Loaded natively through --agent-file when the roster routes a review to kimi (probe KIMI-03 PASS on kimi 0.42.0); the tools allowlist below is the read-only boundary.
+description: Optional-tier cross-reviewer — read-only logic/security review on Kimi Code (default model kimi-code/k3.1-pro); findings in the shared vocabulary for the lead to merge into ops/REVIEW_KIMI.md. Loaded natively through --agent-file when the roster routes a review to kimi (probe KIMI-03 PASS on kimi 0.42.0); the tools allowlist below is the read-only boundary.
 whenToUse: Selected by the lead's dispatch (kimi --agent-file <plugin-root>/kimi-agents/reviewer.md -p ...), never by delegation — a main-session agent for exactly one leased review task.
 tools:
   - Read
@@ -34,7 +34,7 @@ run shell commands, push, or fetch the network.
 
 ## Model note
 
-The shipped default is `kimi-code/k3` — the managed alias that `kimi login`
+The shipped default is `kimi-code/k3.1-pro` — the managed alias that `kimi login`
 provisions (the older open-platform id fails on OAuth hosts). The roster
 overrides it via `KIMI_MODEL` / the `-m` flag on every invocation (coding
 alternative: `kimi-code/kimi-for-coding`).

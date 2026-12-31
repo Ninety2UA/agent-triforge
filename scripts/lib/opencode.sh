@@ -17,8 +17,8 @@ fi
 # OpenCode has a real `--agent <name>` flag (unlike Codex) that selects a
 # markdown agent def from `.opencode/agents/` (project tier) or, via the
 # session-start bootstrap, the plugin's `opencode-agents/`. Every call pins the
-# model with -m "${OPENCODE_MODEL:-openrouter/z-ai/glm-5.3}" — OPENCODE_MODEL is
-# the roster override hook; the shipped default is the OpenRouter GLM 5.3
+# model with -m "${OPENCODE_MODEL:-openrouter/z-ai/glm-5.4}" — OPENCODE_MODEL is
+# the roster override hook; the shipped default is the OpenRouter GLM 5.4
 # (D-023, OC-04 PASS 2026-09-11; preloaded in models.dev, no provider entry
 # needed).
 #
@@ -209,7 +209,7 @@ invoke_opencode() {
   local OUTPUT_FILE=${3:-"${TMPDIR:-/tmp}/opencode_output_$$_$(date +%s).txt"}
   local TIMEOUT=${4:-600}
   local EFFORT=${5:-${OPENCODE_EFFORT:-}}
-  local MODEL="${OPENCODE_MODEL:-openrouter/z-ai/glm-5.3}"
+  local MODEL="${OPENCODE_MODEL:-openrouter/z-ai/glm-5.4}"
   local MODE="" EXIT_CODE=0
   local RAW="${OUTPUT_FILE}.raw"
   local OC_PERM="${OPENCODE_PERMISSION:-$_OPENCODE_PERMISSION_DEFAULT}"

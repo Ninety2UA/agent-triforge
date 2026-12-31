@@ -1135,7 +1135,7 @@ ${PROMPT}"
   if [ "$EXIT_CODE" -ne 0 ]; then
     case "$INVOKE_FAILURE_CLASS:$_INVOKE_FAILURE_REASON" in
       deterministic:auth)
-        echo "invoke_grok: agent=${AGENT_NAME} exit=${EXIT_CODE} auth failure — grok is not signed in. Fix: run \`grok login\` (\`grok login --device-code\` without a browser), or set XAI_API_KEY. No retry (deterministic)." >&2 ;;
+        echo "invoke_grok: agent=${AGENT_NAME} exit=${EXIT_CODE} auth failure — grok is not signed in. Fix: run \`grok login\` (\`grok login --device-auth\` without a browser), or set XAI_API_KEY. No retry (deterministic)." >&2 ;;
       deterministic:quota)
         echo "invoke_grok: agent=${AGENT_NAME} exit=${EXIT_CODE} the Grok Build usage limit is reached — wait for it to reset or raise the plan; until then, roster_write_member grok false \"\" makes every role chain fall back past grok. No retry (deterministic)." >&2 ;;
       deterministic:max-turns)

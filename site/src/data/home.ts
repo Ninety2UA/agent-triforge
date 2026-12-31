@@ -141,7 +141,7 @@ export const PHASES = [
     "n": "3+4",
     "short": "Review",
     "title": "Review in parallel until it converges",
-    "body": "In `at-ship`, five lanes review at once: Antigravity, Codex, `security-sentinel`, `performance-oracle` and `code-simplicity-reviewer`. `findings-synthesizer` merges them, and a lane that reports less than complete coverage blocks convergence. Fixes loop at most 3 cycles, and a cycle with a P1 or P2 fix reviews the changed files again.",
+    "body": "Antigravity and Codex always review, at once. `at-ship` adds `security-sentinel`, `performance-oracle` or `code-simplicity-reviewer` when the change calls for one. `findings-synthesizer` merges them, and a lane that reports less than complete coverage blocks convergence. Fixes loop at most 3 cycles, and a cycle with a P1 or P2 fix reviews the changed files again.",
     "rows": [
       {
         "k": "Skills",

@@ -692,9 +692,7 @@ _tb_subroster_scan() {
       continue
     fi
     _tb_subroster_note "$F"
-  done <<TB_SCAN_EOF
-$(_tb_run 30 python3 -c "$_TB_SUBROSTER_SCAN_PY" "$_TB_ANCHOR" "$_TB_SUBROSTERS" 2>/dev/null || true)
-TB_SCAN_EOF
+  done < <(_tb_run 30 python3 -c "$_TB_SUBROSTER_SCAN_PY" "$_TB_ANCHOR" "$_TB_SUBROSTERS" 2>/dev/null || true)
   return 0
 }
 
@@ -733,9 +731,7 @@ _tb_skills() {
     case "$LINE" in
       WARNING*) _TB_DEGRADED=1 ;;
     esac
-  done <<TB_SYNC_EOF
-${OUT}
-TB_SYNC_EOF
+  done < <(printf '%s\n' "${OUT}")
   if [ "$RC" -ne 0 ]; then
     _tb_note "WARNING .agents/skills refresh failed (skills-sync.py exit ${RC}; 124 means the 60 s timeout, 137 that it ignored the timeout and was killed 5 s later) — skills may be stale; the refresh re-runs next session."
     _TB_DEGRADED=1
@@ -818,9 +814,7 @@ _tb_agy_agents_missing() {
   LISTING=$(_tb_run 30 agy agents 2>/dev/null || true)
   while IFS= read -r NAME; do
     printf '%s\n' "$LISTING" | grep -q -- "$NAME" || MISSING="${MISSING:+${MISSING} }${NAME}"
-  done <<TB_AGENTS_EOF
-${_TB_AGY_PACK_AGENTS}
-TB_AGENTS_EOF
+  done < <(printf '%s\n' "${_TB_AGY_PACK_AGENTS}")
   printf '%s' "$MISSING"
 }
 
@@ -829,9 +823,7 @@ _tb_agy_pack() {
   local SHIPPED="" INSTALLED="" LISTED="" BEFORE="" AFTER="" RC=0 MISSING="" OUT=""
   [ -n "$_TB_TIMEOUT" ] || return 0
   command -v agy >/dev/null 2>&1 || return 0
-  { IFS= read -r SHIPPED; IFS= read -r INSTALLED; } <<TB_VERSIONS_EOF || true
-$(_tb_json_versions "${_TB_ROOT}/antigravity-agents/plugin.json" "${HOME:-}/.gemini/config/plugins/agent-triforge/plugin.json")
-TB_VERSIONS_EOF
+  { IFS= read -r SHIPPED; IFS= read -r INSTALLED; } < <(_tb_json_versions "${_TB_ROOT}/antigravity-agents/plugin.json" "${HOME:-}/.gemini/config/plugins/agent-triforge/plugin.json") || true
   if [ -z "$INSTALLED" ]; then
     # Managed copy unreadable or absent: if the pack is installed at all, fall
     # back to the version last installed here (stamp); else "not installed".
@@ -889,7 +881,12 @@ _TB_3X_CODEX_HOOKS_SHA256="9aece38547f04f98c9cd158538cb31e654c1fa3767de414afbab1
 _tb_is_3x_codex_hooks() {
   [ -f "$1" ] && [ ! -L "$1" ] || return 1
   grep -qF 'codex-changelog' "$1" 2>/dev/null || return 1
-  [ "$(python3 -c "${_PY_PRELUDE}"'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$1" 2>/dev/null || true)" = "$_TB_3X_CODEX_HOOKS_SHA256" ]
+  [ "$(_tb_sha256 "$1")" = "$_TB_3X_CODEX_HOOKS_SHA256" ]
+}
+
+# _tb_sha256 <file> — its sha256, or nothing.
+_tb_sha256() {
+  python3 -c "${_PY_PRELUDE}"'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$1" 2>/dev/null || true
 }
 
 # _tb_dir_in_project <dir> — 0 when <dir> (a direct child of the project root,
@@ -931,6 +928,7 @@ _tb_codex() {
   # after a move that failed, the user's own file is still the old one, and a
   # default at the new name would take its place (G5).
   if _tb_codex_agents_move; then
+    _tb_codex_agents_refresh
     _bootstrap_copy "${_TB_ROOT}/codex-agents/agents.toml"     ".codex/triforge-agents.toml"
   fi
   _bootstrap_copy "${_TB_ROOT}/templates/.codex/config.toml" ".codex/config.toml"
@@ -946,6 +944,33 @@ _tb_codex() {
     fi
   fi
   _bootstrap_copy "${_TB_ROOT}/templates/.codex/hooks.json"  ".codex/hooks.json"
+  return 0
+}
+
+# _tb_codex_agents_refresh — a .codex/triforge-agents.toml still byte-equal to
+# one an earlier release shipped is replaced by the current one: invoke_codex
+# reads the project's copy first, so an untouched old copy would keep the old
+# prompts, model and effort. An edited copy is the user's and stays. The
+# digests are codex-agents/agents.toml at each release tag up to 4.3.2; a
+# release that changes the file adds the digest of the one before it.
+_TB_OLD_CODEX_AGENTS_SHA256="89739d474ba4cf8a1a187b18bc35eb45f2117cceee6432256985abb6f9a4c148
+d7b35dde7aaa2791cceee9b5971b4750ace2ef0d0c42e0ec370b7912bdaa2c47
+0b1aadf7100a50ab87c9d3df81193ecaadcb3bc3b637ea728cfe0be836500bb8
+4f3c391f1747b8be18860edcd0ea0f517b756f41d065b61d4b80d1786a213c55
+fe7bc43ae834e07226342a9a52854371311b80a50dd095a28100a2c603cb2882
+5ae35e46488da55828f97f05c718a4c24f2d487e190557ca55017de4f1df5f37
+4df5e09d01b50934fcb7f2f5a1ae9e0d267d5b52c8e22ab1c58d49c176b0cff4"
+_tb_codex_agents_refresh() {
+  local F=".codex/triforge-agents.toml" SUM=""
+  [ -f "$F" ] && [ ! -L "$F" ] && [ -f "${_TB_ROOT}/codex-agents/agents.toml" ] || return 0
+  SUM=$(_tb_sha256 "$F")
+  if [ -z "$SUM" ] || ! printf '%s\n' "$_TB_OLD_CODEX_AGENTS_SHA256" | grep -xF -- "$SUM" >/dev/null; then return 0; fi
+  if _tb_write replace . "$F" "${_TB_ROOT}/codex-agents/agents.toml" < /dev/null > /dev/null; then
+    _tb_note "replaced ${F}: it was an unedited copy from an earlier Triforge release."
+  else
+    _tb_note "WARNING could not replace ${F}, an unedited copy from an earlier release — copy codex-agents/agents.toml over it by hand."
+    _TB_DEGRADED=1
+  fi
   return 0
 }
 
@@ -1032,9 +1057,7 @@ _tb_optional_clis() {
     while IFS= read -r F; do
       [ -n "$F" ] || continue
       _bootstrap_copy "$F" ".opencode/agents/${F##*/}"
-    done <<TB_OC_EOF
-$(_tb_files "${_TB_ROOT}/opencode-agents" .md)
-TB_OC_EOF
+    done < <(_tb_files "${_TB_ROOT}/opencode-agents" .md)
     _bootstrap_copy "${_TB_ROOT}/templates/.opencode/opencode.json" ".opencode/opencode.json"
   fi
   if command -v kimi >/dev/null 2>&1; then
@@ -1047,15 +1070,11 @@ TB_OC_EOF
       [ -n "$F" ] || continue
       case "${F##*/}" in README.md) continue ;; esac
       _bootstrap_copy "$F" ".cursor/agents/${F##*/}"
-    done <<TB_CURSOR_EOF
-$(_tb_files "${_TB_ROOT}/cursor-agents" .md)
-TB_CURSOR_EOF
+    done < <(_tb_files "${_TB_ROOT}/cursor-agents" .md)
     while IFS= read -r F; do
       [ -n "$F" ] || continue
       _bootstrap_copy "$F" ".cursor/${F##*/}"
-    done <<TB_CURSOR_TPL_EOF
-$(_tb_files "${_TB_ROOT}/templates/.cursor" "")
-TB_CURSOR_TPL_EOF
+    done < <(_tb_files "${_TB_ROOT}/templates/.cursor" "")
   fi
   return 0
 }

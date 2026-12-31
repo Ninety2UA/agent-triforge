@@ -178,7 +178,7 @@ def read_regular(p, text=False):
 
 # _ss_tmp_ok <dir> — 0 when no other user can rename entries in <dir>: it is
 # owned by this user or root, and has no group or other write unless the
-# sticky bit is set — the rule monitors.py, coordinate.sh and the lease root
+# sticky bit is set — the rule coordinate.sh and the lease root
 # apply (Phase 3 round 4, B5). In a shared directory without the sticky bit a
 # second user could move a private temp dir aside and put one holding links
 # in its place, and the hook's next redirect would follow them.
@@ -394,9 +394,7 @@ ${CLI_NAME}_bin=${CLI_BIN}"
     DETECTED_OPTIONAL+=("$CLI_NAME")
     if [ "$CLI_CONSENT" = true ]; then SS_CONSENT_CLIS="${SS_CONSENT_CLIS}${CLI_NAME} "; fi
   fi
-done 3<<SS_OPTIONAL_EOF
-${SS_OPTIONAL_ROWS}
-SS_OPTIONAL_EOF
+done 3< <(printf '%s\n' "$SS_OPTIONAL_ROWS")
 if [ -n "$SS_HELPER" ] && [ -z "$SS_AT_HOME" ]; then
   SS_W_RC=0
   printf '%s\n' "$SS_DETECTED" | _tb_write replace . "$ROSTER_DETECTED" > /dev/null || SS_W_RC=$?
@@ -485,8 +483,9 @@ case "$ENROLLED_COUNT" in ''|*[!0-9]*) ENROLLED_COUNT=0 ;; esac   # a count, not
 # scripts/lib/registry.sh: per-CLI model) and the role table (_ROLE_DEFAULTS_PY,
 # scripts/lib/roster.sh: role -> cli) — handed to python as environment
 # variables and exec'd, so this hook carries no copy (validate-versions.sh
-# check 3 fails one that creeps back). An effort variant of the default is NOT
-# drift: the agy `(Low|Medium|High|XHigh)` suffix and the Cursor
+# check 3 fails one that creeps back). The old default efforts (D-086) are named
+# only while a model pin differs too: a roster on the shipped models chose its efforts.
+# An effort variant of a default model is NOT drift: the agy `(Low|Medium|High|XHigh)` suffix and the Cursor
 # `-low|-medium|-high|-xhigh` suffix are effort controls (KTD3, KTD6), so both
 # sides are compared with that suffix stripped. Tolerant: a malformed roster
 # prints nothing (resolve_role raises the loud error later); skipped without
@@ -507,9 +506,11 @@ exec(os.environ["TRIFORGE_CLIS_PY"], ns)
 exec(os.environ["TRIFORGE_ROLE_DEFAULTS_PY"], ns)
 SHIPPED = {cli: e["model"] for cli, e in ns["CLIS"].items() if e["model"]}
 ROLE_CLI = {role: d["cli"] for role, d in ns["DEFAULTS"].items()}
+# the efforts the 4.3 template wrote where 4.4.0 ships a lower one (D-086)
+OLD_EFFORT = {"builder": "max", "reviewer": "xhigh", "tester": "xhigh"}
 def norm(cli, model):
     if cli == "antigravity":
-        return re.sub(r"\s*\((Low|Medium|High|XHigh)\)\s*$", "", model)
+        return re.sub(r"\s*\((Low|Medium|High|XHigh)\)\s*$", "", re.sub(r"^Gemini 4 ", "Gemini ", model))
     if cli == "cursor":
         return re.sub(r"-(low|medium|high|xhigh)$", "", model)
     return model
@@ -519,7 +520,14 @@ def one(value):
     return re.sub(r"[\x00-\x1f\x7f]", "", str(value))[:200]
 try:
     data = tomllib.loads(read_regular("ops/roster.toml").decode("utf-8"))
-    lines = []
+    lines, efforts = [], []
+    lead = data.get("lead", {})
+    if isinstance(lead, dict):
+        cli, model = str(lead.get("cli", "claude")), str(lead.get("model", "") or "")
+        if model and cli in SHIPPED and norm(cli, model) != norm(cli, SHIPPED[cli]):
+            lines.append("Roster pin differs from the shipped default: lead.model=%s (shipped: %s) — edit [lead] in ops/roster.toml" % (one(model), one(SHIPPED[cli])))
+        if cli == "codex" and lead.get("effort") == "xhigh":
+            efforts.append("Roster pin differs from the shipped default: lead.effort=xhigh (shipped: high) — edit [lead] in ops/roster.toml")
     members = data.get("members", {})
     if isinstance(members, dict):
         for name in sorted(members):
@@ -528,7 +536,7 @@ try:
                 continue
             model = str(entry.get("model", "") or "")
             if model and norm(name, model) != norm(name, SHIPPED[name]):
-                lines.append("Roster pin differs from the shipped default: members.%s.model=%s (shipped: %s) — run /at-setup to re-enroll, or edit ops/roster.toml" % (one(name), one(model), one(SHIPPED[name])))
+                lines.append("Roster pin differs from the shipped default: members.%s.model=%s (shipped: %s) — edit [members.%s] in ops/roster.toml" % (one(name), one(model), one(SHIPPED[name]), one(name)))
     roles = data.get("roles", {})
     if isinstance(roles, dict):
         for name in sorted(roles):
@@ -538,9 +546,11 @@ try:
             cli = str(entry.get("cli", "") or ROLE_CLI.get(name, ""))
             model = str(entry.get("model", "") or "")
             shipped = SHIPPED.get(cli)
+            if name in OLD_EFFORT and cli == ROLE_CLI.get(name) and entry.get("effort") == OLD_EFFORT[name]:
+                efforts.append("Roster pin differs from the shipped default: roles.%s.effort=%s (shipped: %s) — edit ops/roster.toml, or run /at-setup roles to re-default" % (name, entry["effort"], ns["DEFAULTS"][name]["effort"]))
             if model and shipped is not None and norm(cli, model) != norm(cli, shipped):
                 lines.append("Roster pin differs from the shipped default: roles.%s.model=%s (shipped: %s) — run /at-setup roles to re-default" % (one(name), one(model), one(shipped)))
-    for line in lines:
+    for line in lines + (efforts if lines else []):
         print(line)
 except Exception:
     pass
@@ -601,9 +611,7 @@ _ss_xyz() {
 # _ss_xyz_key <X.Y.Z> — one integer that orders versions (fields ≤ 6 digits).
 _ss_xyz_key() {
   local A B C
-  IFS=. read -r A B C <<SS_XYZ_EOF
-$1
-SS_XYZ_EOF
+  A=${1%%.*} C=${1##*.} B=${1#*.}; B=${B%%.*}
   echo $(( 10#$A * 1000000000000 + 10#$B * 1000000 + 10#$C ))
 }
 
@@ -677,9 +685,7 @@ else
   SS_FOUND_RC=69 SS_WHY="the library did not load"
 fi
 if [ "$SS_FOUND_RC" -eq 0 ] && [ -z "$SS_NO_PROJECT" ]; then
-  IFS=$'\t' read -r SS_MODE SS_MODE_RULE _ SS_MODE_FILE <<SS_MODE_EOF || true
-$(_INSTR_SECS=10 instruction_files_mode "$SS_START_DIR" 2>/dev/null || true)
-SS_MODE_EOF
+  IFS=$'\t' read -r SS_MODE SS_MODE_RULE _ SS_MODE_FILE < <(_INSTR_SECS=10 instruction_files_mode "$SS_START_DIR" 2>/dev/null || true) || true
   case "$SS_MODE_RULE" in both|imports|none) ;; *) SS_MODE_RULE=shadow ;; esac
 fi
 if [ "$SS_FOUND_RC" -ne 0 ]; then
@@ -725,9 +731,7 @@ while IFS=$'\t' read -r SS_KIND SS_WHERE SS_STATE SS_FILE SS_IMPORT; do
       SS_ABOVE_NOTICES="${SS_ABOVE_NOTICES}${SS_NL}${SS_ABOVE_LINE}"
       ;;
   esac
-done <<SS_FOUND_EOF
-${SS_FOUND}
-SS_FOUND_EOF
+done < <(printf '%s\n' "$SS_FOUND")
 case "$SS_MODE_RULE" in
   both) ;;
   imports|none)
@@ -858,9 +862,7 @@ except ImportError:
         sys.exit(3)    # no TOML parser: nonzero so the grep fallback below counts instead
 with open('.codex/triforge-agents.toml','rb') as f:
     data = tomllib.load(f)
-# Filter to dict values only — [agents] also holds scalar Triforge-internal
-# declarations (max_depth, max_threads, default_subagent_*) alongside the
-# agent subtables.
+# Dict values only: a copy deployed before 4.4.0 also holds scalar keys there.
 print(sum(1 for v in data.get('agents', {}).values() if isinstance(v, dict)))
 " 2>/dev/null || grep -c '^\[agents\.' .codex/triforge-agents.toml 2>/dev/null || true)
   # A count that is empty or not a number (a parser that printed nothing)
@@ -893,9 +895,7 @@ if [ -n "$ROSTER_DRIFT_NOTICES" ]; then
       *) SS_LINE="Roster: ${SS_LINE}" ;;
     esac
     MSG="${MSG}${SS_NL}$(_ss_prose "$SS_LINE")"
-  done <<SS_DRIFT_EOF
-${ROSTER_DRIFT_NOTICES}
-SS_DRIFT_EOF
+  done < <(printf '%s\n' "$ROSTER_DRIFT_NOTICES")
 fi
 if [ -n "$SS_HELPER_NOTICE" ]; then
   MSG="${MSG}${SS_NL}$(_ss_prose "$SS_HELPER_NOTICE")"

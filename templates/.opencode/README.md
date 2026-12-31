@@ -1,7 +1,7 @@
 # .opencode/ — Triforge-shipped OpenCode project config
 
 `opencode.json` declares the **OpenRouter provider expectation** (the shipped
-default model is `openrouter/z-ai/glm-5.3`, preloaded in models.dev — the
+default model is `openrouter/z-ai/glm-5.4`, preloaded in models.dev — the
 `provider.models` entry is an expectation marker, not a requirement) and a
 **minimal bash denylist** (`rm -rf`, `git push`, `sudo`) as defense-in-depth for
 interactive/direct `opencode` use in this project. Connect the provider once

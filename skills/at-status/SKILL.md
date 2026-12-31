@@ -3,7 +3,7 @@ name: at-status
 description: "Use when you need the sprint's phase, task counts, blockers, pending reviews and uncommitted changes in one report."
 metadata:
   triforge-consumer: "lead"
-  version: "4.3.2"
+  version: "4.4.0"
 ---
 
 # Sprint Status

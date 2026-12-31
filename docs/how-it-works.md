@@ -27,10 +27,10 @@ invoke_codex "test_writer" \
 
 ## Context Recovery
 
-Seven safeguards keep long sprints from dying to context limits:
+Five safeguards keep long sprints from dying to context limits:
 
 <p align="center">
-  <img src="images/context-recovery.png" alt="Context recovery: the coordinate.sh outer loop, the in-session monitors, timeouts and risk scoring, and the ops/.sprint-complete gate the loop stops on." width="90%">
+  <img src="images/context-recovery.png" alt="Context recovery: the coordinate.sh outer loop, the pre-compact snapshot, timeouts and the lead stop, and the ops/.sprint-complete gate the loop stops on." width="90%">
 </p>
 
 | Layer | Mechanism | Guards against |
@@ -38,10 +38,8 @@ Seven safeguards keep long sprints from dying to context limits:
 | Completion gating | The `ops/.sprint-complete` sentinel, created only after verification passes, is the authoritative signal. Under a Claude Code lead [`coordinate.sh`](../scripts/coordinate.sh) leads every session prompt with the native `/goal` checklist and `at-ship` / `at-coordinate` print a copyable `/goal` line, but `/goal` is an assist (CC-03 went 0 of 3 on 2.1.318) and `ops/.sprint-complete` plus `coordinate.sh` decide completion. A Codex lead has no `/goal`, so its sessions complete on the sentinel alone | The lead declaring victory early |
 | Outer loop | [`scripts/coordinate.sh`](../scripts/coordinate.sh) starts a fresh lead session per iteration with the lead's registry launch line and the `[lead]` model and effort, runs the git integrity check before each session, stops after one session on a login or quota failure, detects completion through the sentinel, and notifies you. A Codex lead's launch line needs `--allow-full-access` (otherwise it prints the line and exits 77), and under nohup, cron or CI the script exits 45. [Unattended runs](unattended-runs.md) walks through it | Context window filling up |
 | PreCompact | [`pre-compact.sh`](../hooks/handlers/pre-compact.sh) checkpoints `STATE.md` before context compaction | State loss during mid-sprint compaction |
-| Analysis paralysis | [`context-monitor.sh`](../hooks/handlers/context-monitor.sh) warns at 8+ consecutive reads without writes. The lead's tool vocabulary in the registry decides what counts as a read; under a Codex lead, a shell command that only reads (`cat`, `sed -n`, `git log`) counts | Reading without producing |
-| Tool failure monitor | [`tool-failure-monitor.sh`](../hooks/handlers/tool-failure-monitor.sh) warns at 5 consecutive or 10 total tool failures in a session | Silent failure accumulation |
 | Subprocess timeouts | Every Antigravity and Codex call runs under `timeout -k 10s`: SIGTERM at its limit, SIGKILL 10 s later | Hung external agents blocking the pipeline |
-| Risk scoring | Per-builder risk accumulation; a builder is halted at risk above 20 % or more than 50 changed files | Runaway builders |
+| Lead stop | The lead stops a builder that keeps reverting its own work or edits outside its task (`lease_stop`) | Runaway builders |
 
 ## Key constraints
 
@@ -55,7 +53,7 @@ Seven safeguards keep long sprints from dying to context limits:
 
 ## Data egress and credentials
 
-Each dispatched CLI sends its task prompt and the code context it is handed to that CLI's model provider. Under the shipped defaults, your code and task context reach Anthropic (Claude), Google (Antigravity, Gemini 4 Neon) and OpenAI (Codex) for the core trio. Each optional member you enroll adds its provider: Zhipu / Z.ai for GLM, routed through the OpenRouter intermediary, which also sees the traffic; Moonshot for Kimi; xAI for Grok Build, and for Grok through Cursor; and Cognition for Devin (a model outside Cognition's SWE family also reaches that model's provider). Cognition may train on that data unless the account opts out, so `at-setup` records your consent before Devin joins the roster.
+Each dispatched CLI sends its task prompt and the code context it is handed to that CLI's model provider. Under the shipped defaults, your code and task context reach Anthropic (Claude), Google (Antigravity, Gemini Neon) and OpenAI (Codex) for the core trio. Each optional member you enroll adds its provider: Zhipu / Z.ai for GLM, routed through the OpenRouter intermediary, which also sees the traffic; Moonshot for Kimi; xAI for Grok Build, and for Grok through Cursor; and Cognition for Devin (a model outside Cognition's SWE family also reaches that model's provider). Cognition may train on that data unless the account opts out, so `at-setup` records your consent before Devin joins the roster.
 
 `ops/roster.toml` is the control surface: disable a member (`enabled = false`) or drop a provider's model from every role to take that provider out of the egress set. The core trio always stays.
 

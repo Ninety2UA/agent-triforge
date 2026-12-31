@@ -109,7 +109,7 @@ sys.excepthook = lambda t, e, tb: print("%s: %s" % (t.__name__, e))
 # shared(p): another user could rename entries in directory p (owned by
 # someone else than this user or root, or group/other write without the
 # sticky bit), and with them swap the lease root and its trusted git config
-# (Phase 3 round 4, B5; the rule monitors.py applies to its own TMPDIR).
+# (Phase 3 round 4, B5).
 def shared(p):
     st = os.stat(p)
     return st.st_uid not in (os.getuid(), 0) or bool(st.st_mode & 0o022 and not st.st_mode & stat.S_ISVTX)

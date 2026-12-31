@@ -1,0 +1,6 @@
+# A heredoc and a here-string in a hook handler (bash 5.1+ writes both into a
+# pipe); the comment beside them is neither.
+check: heredocs
+rc: 1
+line: FAIL: hook heredocs: 2 in what session start runs (see file:line above); use printf, or read < <(...)
+line: validate-versions: FAIL — 1 check(s) failed (see FAIL: lines above)

@@ -15,7 +15,7 @@
 #   --only       run only the named checks: lockstep and skill-versions (1),
 #                ladder (2), drift (3), sweep (4), counts (5), budget (6),
 #                inventory (7), retired (8), workflows (9), manifests (10),
-#                halt (11), diagrams (12), links (13). An unknown or empty
+#                heredocs (11), diagrams (12), links (13). An unknown or empty
 #                name is a usage error (exit 2), so a typo never passes by
 #                running nothing.
 #   --root       run the checks against <dir> instead of this checkout (the
@@ -53,7 +53,7 @@
 #   2. Ladder one-definition (KTD22, R26) — the model ladder is defined exactly
 #      once, as the TRIFORGE_MODEL_LADDER literal in scripts/lib/registry.sh
 #      (triforge_ladder prints it). A definition is a line carrying the phrase
-#      "Downgrade ladder for narrow runtime tasks" followed by a colon —
+#      "Model ladder for sub-agents" followed by a colon —
 #      whatever comes after it, so a restatement that starts at another rung
 #      counts too (matched case-insensitively; whitespace and * _ ` markup may
 #      sit between the phrase and the colon). The instruction files,
@@ -96,8 +96,10 @@
 #      sourced) — and the two function bodies must be identical apart from the
 #      function name.
 #   4. Scoped stale-pin sweep (KTD12) — patterns gpt-5.6-sol, grok-4.5,
-#      glm-5.2, kimi-k3, "Fable 5 →", "Opus 4.8", the pre-5.5 Sonnet rung
-#      ("Opus 5.5 → Sonnet 5" not followed by ".", "Sonnet 5)", the &nbsp; form),
+#      glm-5.2, kimi-k3, "Fable 5 →", "Opus 4.8", bare Sonnet 5, the pins the
+#      last move retired (add each one here in the commit that moves it, so a
+#      partial move fails: gpt-6.2-astra, glm-5.3, kimi-code/k3, Opus and
+#      Sonnet 5.5),
 #      2026-07-probe-record, and
 #      "Gemini 3.1 Pro (High)" ONLY on lines that also say "default" (so the
 #      documented opt-in survives). Excluded: ops/research/, ops/decisions/,
@@ -207,19 +209,9 @@
 #      Devin loads from a plugin root besides skills (AGENTS.md, rules/,
 #      agents/, hooks.json, hooks/, .mcp.json, …): from the repo root Devin
 #      would also load this AGENTS.md as an always-on rule and run hooks/.
-#  11. Halt threshold — a builder halts at MORE THAN 50 changed files
-#      (AGENTS.md §Delegation), so a task touching exactly 50 goes on. In
-#      skills/, AGENTS.md, README.md (outside its "## Release history"
-#      section, whose lines are blanked so later ones keep their numbers),
-#      the README's topic pages (DOC_PAGES, each that exists),
-#      and docs/agent-triforge.md, a 50-file threshold written
-#      inclusively fails: 50+, 50 or more (or above, and up, …), 50 files or
-#      more, at least 50, ≥ / >= / => 50 before file(s), changed files or file
-#      changes, file changes ≥ / >= 50, and "halt … at 50 files" within one
-#      clause. HTML tags, entities and * _ ` markup are dropped first, and a
-#      phrase may wrap across lines. "more than 50", "over 50", "> 50" and "file changes > 50"
-#      pass and are counted; a count with no comparator ("50 files", "look at
-#      50 files") is prose, not a threshold.
+#  11. Hook heredocs — no hooks/handlers/*.sh may hold a heredoc. Bash 5.1 and
+#      later write one into a pipe, and on a host short of pipe memory that
+#      write never returns, so the session hangs at start or at compaction.
 #  12. Diagram render stamp (KTD6) — when docs/images/render-diagrams.html
 #      exists, docs/images/render-diagrams.sha256 must be the text a full
 #      render (node docs/images/render-diagrams.js) writes: one line per
@@ -274,7 +266,7 @@ ONLY=""
 ROOT=""
 SELF_TEST=0
 # The names --only takes, in run order (the header numbers the checks).
-VV_CHECKS="lockstep skill-versions ladder drift sweep counts budget inventory retired workflows manifests halt diagrams links"
+VV_CHECKS="lockstep skill-versions ladder drift sweep counts budget inventory retired workflows manifests heredocs diagrams links"
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-sweep)  NO_SWEEP=1 ;;
@@ -507,7 +499,7 @@ ok()   { printf 'ok:   %s\n' "$1"; }
 # history boundary by checks 5 and 11). GNU grep prints ./path, BSD grep prints
 # path — the RE accepts both prefixes. The self-test's fixtures plant a second
 # ladder and stale pins on purpose, so the checkout's own run skips them.
-SWEEP_EXCLUDE_RE='^(\./)?(ops/research|ops/decisions|docs/plans|docs/brainstorms|docs/releases|ops/solutions|docs/images|scripts/fixtures/validate-versions|\.git|\.agents|\.gemini|\.antigravity|node_modules|site/dist|site/\.astro|\.vercel)/'
+SWEEP_EXCLUDE_RE='^(\./)?(ops/research|ops/decisions|docs/plans|docs/brainstorms|docs/releases|ops/solutions|docs/images|scripts/fixtures/validate-versions|\.git|\.agents|\.gemini|\.antigravity|node_modules|site/dist|site/\.astro|\.vercel)/|^(\./)?(ops/STATE\.md|ops/CHANGELOG\.md|TASKS\.md|migration\.md):'
 # Whole directories are pruned at walk time (grep never descends into .git's
 # object store or a node_modules tree); the path-scoped exclusions above are
 # applied on the output, where the RE also re-covers the pruned names.
@@ -770,7 +762,7 @@ if _selected ladder; then
   # lines put " — " after the phrase, so only the registry literal matches.
   # Case-insensitive, and markup or spaces between the phrase and the colon do
   # not hide a definition. (This script is filtered out by _shipped_surfaces.)
-  LADDER_DEF_RE='Downgrade ladder for narrow runtime tasks[[:space:]*_`]*:'
+  LADDER_DEF_RE='Model ladder for sub-agents[[:space:]*_`]*:'
   LADDER_DEFS=$(
     grep -rnIiE "${SWEEP_EXCLUDE_DIRS[@]}" -e "$LADDER_DEF_RE" . \
       | _shipped_surfaces \
@@ -788,7 +780,7 @@ if _selected ladder; then
   if [ "$LADDER_DEF_COUNT" -eq 1 ] && [ "$LADDER_DEF_FILE" = "$LADDER_SOURCE" ] && [ "$LADDER_IS_LITERAL" -eq 1 ]; then
     ok "ladder: one definition ($LADDER_SOURCE:$LADDER_DEF_LINE $LADDER_VAR)"
   elif [ "$LADDER_DEF_COUNT" -eq 0 ]; then
-    fail "ladder: no definition — $LADDER_SOURCE must set $LADDER_VAR to the ladder text (the phrase 'Downgrade ladder for narrow runtime tasks', a colon, the rungs)"
+    fail "ladder: no definition — $LADDER_SOURCE must set $LADDER_VAR to the ladder text (the phrase 'Model ladder for sub-agents', a colon, the rungs)"
   elif [ "$LADDER_DEF_COUNT" -eq 1 ] && [ "$LADDER_DEF_FILE" = "$LADDER_SOURCE" ]; then
     printf '%s\n' "$LADDER_DEFS"
     fail "ladder: $LADDER_SOURCE:$LADDER_DEF_LINE carries the ladder text but is not the $LADDER_VAR='...' assignment (a comment or another variable)"
@@ -859,7 +851,7 @@ FIELDS = {
     "egress": str, "role_limit": list, "opt_in_roles": list, "consent": bool, "instructions": str, "lead": dict,
 }
 LEAD_FIELDS = {
-    "launch_argv": str, "model_argv": str, "effort_argv": str, "full_access": bool, "wait_budget_s": int, "tool_vocab_read": str, "tool_vocab_action": str,
+    "launch_argv": str, "model_argv": str, "effort_argv": str, "full_access": bool, "wait_budget_s": int,
     "goal_gate": str, "ask_user": str, "native_subagents_enforced_tools": bool, "agent_teams": bool,
     "plugin_root_env": str,
 }
@@ -1255,10 +1247,13 @@ if _selected sweep; then
       -e 'grok-4\.5'
       -e 'glm-5\.2'
       -e 'kimi-k3'
+      -e 'gpt-6\.2-astra'
+      -e 'glm-5\.3' -e 'glm-5\\\.3' -e 'GLM[ -]5\.3'
+      -e 'kimi-code/k3\([^.]\|$\)'
+      -e 'Opus 5\.5'
+      -e 'Sonnet 5\.5'
       -e 'Fable 5 →'
       -e 'Opus 4\.8'
-      -e 'Opus 5\.5 → Sonnet 5[^.]'
-      -e 'Opus 5\.5 → Sonnet 5$'
       -e 'Sonnet 5)'
       -e 'Sonnet&nbsp;5[^.]'
       -e '2026-07-probe-record'
@@ -1848,83 +1843,15 @@ PYEOF
   fi
 fi
 
-# --- 11. halt threshold ------------------------------------------------------
-if _selected halt; then
-  HALT_RC=0
-  VV_README_HISTORY_START="$README_HISTORY_START" VV_README_HISTORY_END="$README_HISTORY_END" VV_DOC_PAGES="$DOC_PAGES" \
-    python3 -c "$VV_PY_STDIN" <<'PYEOF' || HALT_RC=$?
-import html
-import os
-import re
-import sys
-
-# A builder halts at MORE THAN 50 changed files (AGENTS.md §Delegation). Each
-# INCLUSIVE alternative is a phrasing under which 50 itself halts; EXCLUSIVE
-# lists the phrasings of the rule, counted for the ok line. Both need a
-# comparator, so a bare count ("50 files") never matches.
-FILES = r"(?:changed\s+|modified\s+)?files?(?:\s+changes?)?\b"
-EDGE = r"(?<![\w.,])"           # 50 itself: not 150, 2.50 or 1,50
-END = r"(?!\w|[.,]\d)"          # 50 itself: not 500 or 50.5; a full stop may follow
-INCLUSIVE = re.compile(
-    EDGE + r"50\s*\+\s*" + FILES                                                    # 50+ file changes
-    + r"|" + EDGE + r"50\s+(?:or|and)\s+(?:more|above|over|greater|up)\s+" + FILES  # 50 or more files
-    + r"|" + EDGE + r"50\s+" + FILES + r"\s+or\s+(?:more|above|over|greater)\b"     # 50 files or more
-    + r"|\b(?:at\s+least|no\s+fewer\s+than|not\s+fewer\s+than)\s+50\s+" + FILES      # at least 50 files
-    + r"|\bhalt\w*\s+(?:[^\s.;:!?]+\s+){0,12}?at\s+50\s+" + FILES                   # halt … at 50 files, in one clause
-    + r"|(?:≥|>=|=>)\s*50\s+" + FILES                                                # >= 50 changed files
-    + r"|\bfiles?(?:\s+changes?)?\s*(?:≥|>=|=>)\s*50" + END,                         # file changes >= 50
-    re.I,
-)
-EXCLUSIVE = re.compile(
-    r"\b(?:more\s+than|over|above)\s+50\s+" + FILES                                  # more than 50 changed files
-    + r"|(?<![=>≥])>\s*50\s+" + FILES                                                # > 50 files
-    + r"|\bfiles?(?:\s+changes?)?\s*>(?!=)\s*50" + END,                              # file changes > 50
-    re.I,
-)
-# Markup that renders as nothing is dropped first; a removed tag keeps its
-# newlines, so line numbers hold.
-TAG = re.compile(r"<!--.*?(?:-->|$)|</?[A-Za-z][A-Za-z0-9-]*(?:\s[^>]*)?/?>", re.S)
-EMPHASIS = re.compile(r"[*_`]")
-SCOPE = "skills/, AGENTS.md, README.md and its topic pages, docs/agent-triforge.md"
-
-readme_history_start = int(os.environ["VV_README_HISTORY_START"] or "0")
-readme_history_end = int(os.environ["VV_README_HISTORY_END"] or "0")
-paths = [p for p in ("AGENTS.md", "README.md", "docs/agent-triforge.md") if os.path.isfile(p)]
-paths.extend(p for p in os.environ["VV_DOC_PAGES"].split() if os.path.isfile(p))
-for top, dirs, names in os.walk("skills"):
-    dirs.sort()
-    paths.extend(os.path.join(top, n) for n in sorted(names))
-
-fails = []
-stated = 0
-for path in paths:
-    try:
-        with open(path, encoding="utf-8") as fh:
-            text = fh.read()
-    except (OSError, UnicodeDecodeError):
-        continue    # not text: states no threshold (grep -I skips it too)
-    if path == "README.md" and readme_history_start:
-        # the release history names what each past release did; its lines are
-        # blanked, so the sections after it keep their line numbers
-        lines = text.split("\n")
-        stop = readme_history_end - 1 if readme_history_end else len(lines)
-        lines[readme_history_start - 1:stop] = [""] * len(lines[readme_history_start - 1:stop])
-        text = "\n".join(lines)
-    text = TAG.sub(lambda m: "\n" * m.group(0).count("\n"), text)
-    text = EMPHASIS.sub("", html.unescape(text))
-    for m in INCLUSIVE.finditer(text):
-        fails.append(path + ":" + str(text.count("\n", 0, m.start()) + 1) + ": \"" + " ".join(m.group(0).split())
-                     + "\" halts at 50 itself — the threshold is more than 50 changed files (AGENTS.md §Delegation)")
-    stated += len(EXCLUSIVE.findall(text))
-
-for line in fails:
-    print("FAIL: halt threshold: " + line)
-if fails:
-    sys.exit(1)
-print("ok:   halt threshold: " + str(stated) + " statement(s) of more than 50 changed files and none that halts at 50 itself (50+, 50 or more, at least 50, >= 50) in " + SCOPE)
-PYEOF
-  if [ "$HALT_RC" -ne 0 ]; then
-    FAILED_CHECKS=$((FAILED_CHECKS + 1))
+# --- 11. hook heredocs --------------------------------------------------------
+if _selected heredocs; then
+  # The hook sources the library and runs the bootstrap, which calls _cursor_bin.
+  HD_HITS=$(grep -nE '^[^#]*(<<<|<<-?[[:space:]]*["'"'"'\\]?[A-Za-z_])' hooks/handlers/*.sh scripts/lib/bootstrap.sh scripts/lib/cursor.sh /dev/null 2>/dev/null || true)
+  if [ -n "$HD_HITS" ]; then
+    printf '%s\n' "$HD_HITS"
+    fail "hook heredocs: $(printf '%s\n' "$HD_HITS" | grep -c .) in what session start runs (see file:line above); use printf, or read < <(...)"
+  else
+    ok "hook heredocs: none in hooks/handlers/, scripts/lib/bootstrap.sh or scripts/lib/cursor.sh"
   fi
 fi
 

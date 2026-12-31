@@ -21,16 +21,16 @@ fi
 # literal, requires each role's model to equal its CLI's registry model, and
 # diffs the template against it. builder model "" means: the claude -p lease
 # lane runs Claude Code's own default model (no --model pin; the lane reads no
-# user-tier settings, KTD16); the Fable/downgrade ladder is the lead's
+# user-tier settings, KTD16); the model ladder is the lead's
 # spawn-time choice, never this lane's.
 # Single-quoted shell literal: python strings inside use double quotes only.
 _ROLE_DEFAULTS_PY='
 DEFAULTS = {
-    "builder":    {"cli": "claude",      "model": "",                        "effort": "max",   "fallbacks": ["codex", "antigravity"]},
-    "reviewer":   {"cli": "codex",       "model": "gpt-6.2-astra",           "effort": "xhigh", "fallbacks": ["antigravity", "claude"]},
-    "tester":     {"cli": "codex",       "model": "gpt-6.2-astra",           "effort": "xhigh", "fallbacks": ["claude"]},
-    "analyst":    {"cli": "antigravity", "model": "Gemini 4 Neon (High)",    "effort": "high",  "fallbacks": ["claude"]},
-    "documenter": {"cli": "antigravity", "model": "Gemini 4 Neon (High)",    "effort": "high",  "fallbacks": ["claude"]},
+    "builder":    {"cli": "claude",      "model": "",                        "effort": "medium", "fallbacks": ["codex", "antigravity"]},
+    "reviewer":   {"cli": "codex",       "model": "gpt-6.3-astra",           "effort": "medium", "fallbacks": ["antigravity", "claude"]},
+    "tester":     {"cli": "codex",       "model": "gpt-6.3-astra",           "effort": "medium", "fallbacks": ["claude"]},
+    "analyst":    {"cli": "antigravity", "model": "Gemini Neon (High)",      "effort": "high",   "fallbacks": ["claude"]},
+    "documenter": {"cli": "antigravity", "model": "Gemini Neon (High)",      "effort": "high",   "fallbacks": ["claude"]},
 }
 '
 
@@ -39,7 +39,7 @@ DEFAULTS = {
 # Prints one line on success:   cli<TAB>model<TAB>effort
 # (builder's model field is empty by design: the `claude -p` builder lane runs
 # Claude Code's own default model with no --model pin, so the roster has no
-# model to carry there. The Fable/downgrade ladder is the lead's spawn-time
+# model to carry there. The model ladder is the lead's spawn-time
 # choice — the Agent tool's `model` parameter under a Claude lead — NOT this
 # shell lane.)
 #
@@ -82,13 +82,17 @@ resolve_role() {
   # only Cursor's `agent` binary the presence check would otherwise look for
   # `cursor-agent` and skip the member silently (AE1) even when the roster
   # names cursor as a role's primary. Cheap when cursor-agent exists.
-  [ -n "${TRIFORGE_CURSOR_BIN:-}" ] || _cursor_bin >/dev/null 2>&1 || true
+  # A cursor-agent _cursor_bin refuses (Grok Build's) is skipped like an absent
+  # member, so the chain goes on to the next CLI.
+  local RR_EXCLUDE=${RESOLVE_ROLE_EXCLUDE:-} RR_ROSTER
+  if ! _cursor_bin >/dev/null 2>&1 && { [ -n "${TRIFORGE_CURSOR_BIN:-}" ] || command -v cursor-agent >/dev/null 2>&1; }; then
+    RR_EXCLUDE="${RR_EXCLUDE:+${RR_EXCLUDE},}cursor"
+  fi
   # OpenCode V2, or an OpenCode whose version can't be read (D-049): every
   # dispatch to it refuses, so walk past it like an absent member and let the
   # fallback chain pick the next CLI, instead of failing the role on every
   # task. Only a roster that names opencode can put it in a chain (no shipped
   # default chain does), so a stock roster never pays for the version probe.
-  local RR_EXCLUDE=${RESOLVE_ROLE_EXCLUDE:-} RR_ROSTER
   RR_ROSTER=$(_lead_roster_path)
   if [ -f "$RR_ROSTER" ] && grep -q 'opencode' "$RR_ROSTER" 2>/dev/null \
      && command -v opencode >/dev/null 2>&1 && ! _opencode_v2_check opencode; then
@@ -98,6 +102,7 @@ resolve_role() {
   RESOLVE_ROLE_EXCLUDE="$RR_EXCLUDE" ROLE="$ROLE" ROSTER_FILE="$RR_ROSTER" python3 -c "${_PY_PRELUDE}
 import os, re, shutil, sys
 ${_CURSOR_ID_PY}
+${_AGY_ID_PY}
 ${_TRIFORGE_CLIS_PY}
 ${_INSTALL_FIX_PY}
 ${_ROLE_DEFAULTS_PY}
@@ -216,13 +221,7 @@ for idx, cli in enumerate(chain):
     if entry['user_effort'] and not entry['user_model'] and isinstance(model, str):
         e = str(entry['effort'])
         if cli == 'antigravity':
-            fam = re.sub(r'\s*\((Low|Medium|High|XHigh)\)\s*$', '', model)
-            sfx = {'low': 'Low', 'medium': 'Medium', 'xhigh': 'XHigh', 'max': 'XHigh'}.get(e, 'High')
-            if sfx == 'XHigh' and fam not in ('Gemini 4 Neon', 'Gemini 4 Hydrogen'):
-                sfx = 'High'                    # (XHigh) exists only for Neon and Hydrogen
-            if sfx == 'Medium' and '3.1 Pro' in fam:
-                sfx = 'Low'                     # the 3.1 Pro line has no (Medium)
-            model = fam + ' (' + sfx + ')'
+            model = agy_model_at(model, e)    # shared suffix rule (_AGY_ID_PY)
         elif cli == 'cursor':
             mm = cursor_grok_match(model)     # shared id format (_CURSOR_ID_PY, D-050)
             if mm:
@@ -322,7 +321,7 @@ dispatch_role() {
       # the roster model and effort ride the CODEX_MODEL / CODEX_EFFORT
       # overrides (same pattern as the other lanes) so a [roles.*] model or
       # effort customization reaches `codex exec -m` / -c model_reasoning_effort.
-      # The shipped defaults (gpt-6.2-astra, xhigh) match the agents.toml pins, so
+      # The shipped defaults (gpt-6.3-astra, medium) match the agents.toml pins, so
       # this is a no-op until a user actually customizes the role.
       CODEX_MODEL="$MODEL" CODEX_EFFORT="$EFFORT" invoke_codex "$AGENT_NAME" "$PROMPT" "$OUTPUT_FILE" "$TIMEOUT"
       ;;
@@ -530,7 +529,7 @@ TRIO_ROWS_EOF
 # writer splice (single-quoted: double quotes only inside, no apostrophes).
 # lead_load(roster, reject) returns (cli, model, effort, explicit). A [lead]
 # that leaves out model gets its CLI's registry model; one that leaves out
-# effort gets LEAD_DEFAULT_EFFORT (Codex runs at xhigh, D-021; a Claude lead
+# effort gets LEAD_DEFAULT_EFFORT (Codex runs at high; a Claude lead
 # keeps the session default, "").
 # lead_roster reads the roster through read_regular (_READ_REGULAR_PY,
 # common.sh): a roster path that is there but not a regular file (a FIFO, a
@@ -538,7 +537,7 @@ TRIO_ROWS_EOF
 # promptly, never read as "no roster" (Phase 3 round 5, G3).
 _LEAD_PY="${_READ_REGULAR_PY}"'
 LEAD_DEFAULT_CLI = "claude"
-LEAD_DEFAULT_EFFORT = {"codex": "xhigh"}
+LEAD_DEFAULT_EFFORT = {"codex": "high"}
 LEAD_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LEAD_KEYS = ("cli", "model", "effort")
 
@@ -1185,7 +1184,7 @@ print(json.dumps(hooks))
 # or timing out, a hook untrusted or modified since it was trusted, a hash the
 # config does not hold. Another plugin's hooks and the
 # project's own .codex/hooks.json do not count: they are not this plugin's
-# monitors.
+# hooks.
 _lead_hooks_detect() {
   local CLI=${1:-} FEAT=0 ROSTER ROOT LIST="" LRC=0
   ROSTER=$(_lead_roster_path)
@@ -1296,8 +1295,7 @@ for e in events:
 
 # resolve_lead_caps — the lead's capabilities, one "<name><TAB><value>" line
 # each: the registry's KTD1 lead fields as cli_field formats them
-# (launch_argv, model_argv, effort_argv, full_access, wait_budget_s, tool_vocab_read,
-# tool_vocab_action, goal_gate,
+# (launch_argv, model_argv, effort_argv, full_access, wait_budget_s, goal_gate,
 # ask_user, native_subagents_enforced_tools, agent_teams, plugin_root_env),
 # then hooks_trusted.<event> present|absent, detected at runtime
 # (_lead_hooks_detect) and cached for the lead session (_lead_session_key) in
@@ -1496,7 +1494,7 @@ confinement_statements() {
 # (_ROSTER_SPLICE_PY): the [lead] block is replaced in place (a trailing
 # comment block kept) or appended, and the result must parse and load to the
 # intended values before an atomic tmp+mv. Model left out: the CLI's registry model;
-# effort left out: the lead default (xhigh for codex, the session default for
+# effort left out: the lead default (high for codex, the session default for
 # claude); an explicit "" is written as given.
 #
 # It runs from either lead CLI's session, a terminal or the SELF seam, never
@@ -1694,8 +1692,8 @@ sys.stderr.write(who + ': [lead] cli=' + cli + ' model=' + (model or '<host defa
 # — role tables, comments, promotion gate — byte-for-byte.
 #
 # Shipped optional defaults (KTD-8, session-settled) are the registry's model
-# field (scripts/lib/registry.sh): opencode -> openrouter/z-ai/glm-5.3 ; kimi
-# -> kimi-code/k3 ; grok -> grok-4.7 ; cursor -> grok-4.7-xhigh
+# field (scripts/lib/registry.sh): opencode -> openrouter/z-ai/glm-5.4 ; kimi
+# -> kimi-code/k3.1-pro ; grok -> grok-4.7 ; cursor -> grok-4.7-xhigh
 # (explicit suffixed pin — effort rides in the suffix — NEVER the Auto
 # router). The core trio (tier
 # "core" in the registry) is required, never enrolled. The binary per member
@@ -1706,7 +1704,7 @@ sys.stderr.write(who + ': [lead] cli=' + cli + ' model=' + (model or '<host defa
 
 # roster_member_default <cli> — print the shipped default model (D-020..D-025):
 # the registry's model field; claude is intentionally empty (the claude -p
-# lane runs Claude Code's own default model; the Fable/ladder override is the
+# lane runs Claude Code's own default model; the ladder is the
 # lead's spawn-time choice, not this lane's). rc 2 for an unknown cli.
 roster_member_default() {
   local CLI=${1:?usage: roster_member_default <cli>} MODEL=""
@@ -1758,6 +1756,7 @@ roster_role_entry() {
   RE_ROLE="$ROLE" ROSTER_FILE="$(_lead_roster_path)" python3 -c "${_READ_REGULAR_PY}
 import os, sys, re
 ${_CURSOR_ID_PY}
+${_AGY_ID_PY}
 ${_TRIFORGE_CLIS_PY}
 ${_ROLE_DEFAULTS_PY}
 try:
@@ -1813,13 +1812,7 @@ if ('model' not in user and str(entry['cli']) != DEFAULTS[role]['cli']) or not e
 if 'effort' in user and 'model' not in user and isinstance(entry['model'], str):
     e = str(entry['effort']); cli = str(entry['cli']); model = entry['model']
     if cli == 'antigravity':
-        fam = re.sub(r'\s*\((Low|Medium|High|XHigh)\)\s*$', '', model)
-        sfx = {'low': 'Low', 'medium': 'Medium', 'xhigh': 'XHigh', 'max': 'XHigh'}.get(e, 'High')
-        if sfx == 'XHigh' and fam not in ('Gemini 4 Neon', 'Gemini 4 Hydrogen'):
-            sfx = 'High'
-        if sfx == 'Medium' and '3.1 Pro' in fam:
-            sfx = 'Low'
-        entry['model'] = fam + ' (' + sfx + ')'
+        entry['model'] = agy_model_at(model, e)   # shared suffix rule (_AGY_ID_PY)
     elif cli == 'cursor':
         mm = cursor_grok_match(model)         # shared id format (_CURSOR_ID_PY, D-050)
         if mm:
@@ -1873,6 +1866,7 @@ roster_write_role() {
   ROSTER_FILE="$ROSTER" WR_ROLE="$ROLE" WR_CLI="$CLI" WR_MODEL="$MODEL" WR_EFFORT="$EFFORT" WR_FALLBACKS="$FALLBACKS" WR_CUR_CLI="$CUR_CLI" WR_CUR_FB="$CUR_FB" python3 -c "${_PY_PRELUDE}
 import json, os, re, sys
 ${_CURSOR_ID_PY}
+${_AGY_ID_PY}
 ${_TRIFORGE_CLIS_PY}
 ${_LEAD_PY}
 ${_ROSTER_SPLICE_PY}
@@ -1946,39 +1940,20 @@ member_rules(members if isinstance(members, dict) else {}, {role: chain}, refuse
 
 # agy's effort control IS the (Low)/(Medium)/(High)/(XHigh) model-variant
 # suffix (see the roster template header): normalize the written pair so it
-# cannot contradict itself — dispatch passes only the model string, so a
-# mismatched suffix would silently win over effort. Map: low -> (Low), medium
-# -> (Medium), high -> (High), xhigh/max -> (XHigh) on the families agy lists
-# with an (XHigh) variant (Gemini 4 Neon and Hydrogen) and (High) elsewhere.
-# Families without a (Medium) variant (3.1 Pro: agy lists only (Low)/(High))
-# collapse medium to (Low) with a NOTE. An EMPTY agy model is auto-filled with
-# the effort-matched shipped default (Gemini 4 Neon (<want>) — D-085: the
-# newest Gemini; on an account without it, dispatch runs the next listed
-# Gemini 4 model or Gemini 3.8 Flash, _agy_model_for_account); otherwise the empty model falls
-# back to the (High) default at dispatch and the effort is silently lost.
-# Models without a variant suffix are written through untouched, no note.
-# This block runs AFTER every rejecting check above so its stderr NOTE is only
-# ever emitted on a path that reaches the write.
+# cannot contradict itself. Dispatch passes only the model string, so a
+# mismatched suffix would silently win over effort. agy_model_at (_AGY_ID_PY,
+# antigravity.sh) holds the map; an EMPTY model is filled with the shipped
+# default at the asked level, and a model without a suffix is written through
+# untouched. This block runs AFTER every rejecting check above so its stderr
+# NOTE is only ever emitted on a path that reaches the write.
 if cli == 'antigravity':
-    want = {'low': 'Low', 'medium': 'Medium', 'xhigh': 'XHigh', 'max': 'XHigh'}.get(effort, 'High')
-    NO_MEDIUM = ('Gemini 3.1 Pro',)   # families agy lists without a (Medium) variant
-    HAS_XHIGH = ('Gemini 4 Neon', 'Gemini 4 Hydrogen')   # families agy lists with an (XHigh) variant
     if not model:
-        model = 'Gemini 4 Neon (' + want + ')'
+        model = agy_model_at('Gemini Neon', effort)
         sys.stderr.write('roster_write_role: NOTE empty agy model auto-filled with the effort-matched pin ' + repr(model) + ' (agy effort rides in the (Low)/(Medium)/(High)/(XHigh) suffix)\n')
-    else:
-        m2 = re.match(r'^(.*?)\s*\((XHigh|High|Medium|Low)\)$', model)
-        if m2:
-            family = m2.group(1).strip()
-            eff_want = want
-            if eff_want == 'XHigh' and family not in HAS_XHIGH:
-                eff_want = 'High'
-            if eff_want == 'Medium' and family in NO_MEDIUM:
-                eff_want = 'Low'
-                sys.stderr.write('roster_write_role: NOTE ' + family + ' has no (Medium) variant — medium effort maps to (Low)\n')
-            if m2.group(2) != eff_want:
-                model = family + ' (' + eff_want + ')'
-                sys.stderr.write('roster_write_role: NOTE agy effort maps into the (Low)/(Medium)/(High)/(XHigh) model suffix — model normalized to ' + repr(model) + ' to match effort=' + effort + '\n')
+    elif agy_split(model)[1]:
+        asked, model = model, agy_model_at(model, effort)
+        if model != asked:
+            sys.stderr.write('roster_write_role: NOTE agy effort maps into the (Low)/(Medium)/(High)/(XHigh) model suffix — model normalized to ' + repr(model) + ' to match effort=' + effort + '\n')
 
 # Cursor's effort control is likewise a model-id SUFFIX (D-025, CUR-10/12):
 # grok-4.7-low|medium|high|xhigh, cursor-grok-4.6-low|…. A bare Grok family
@@ -2395,12 +2370,15 @@ roster_member_auth() {
   case "$CLI" in
     cursor)
       local CBIN_AUTH=""
-      CBIN_AUTH=$(_cursor_bin) || CBIN_AUTH="cursor-agent"
-      OUT=$(_run_with_timeout 15 "$CBIN_AUTH" status 2>&1) || true
-      if printf '%s' "$OUT" | grep -qi 'logged in'; then
+      if CBIN_AUTH=$(_cursor_bin); then
+        OUT=$(_run_with_timeout 15 "$CBIN_AUTH" status 2>&1) || true
+      fi
+      if [ -z "$CBIN_AUTH" ]; then
+        LINE="auth-failed: Cursor's CLI is not installed (a cursor-agent that links to grok is Grok Build's); install it, then run its login"; RC=1
+      elif printf '%s' "$OUT" | grep -qi 'logged in'; then
         LINE="ok"
       else
-        LINE="auth-failed: run '${CBIN_AUTH##*/} login' to sign in"; RC=1
+        LINE="auth-failed: run '${CBIN_AUTH} login' to sign in"; RC=1
       fi
       ;;
     opencode)
@@ -2409,14 +2387,14 @@ roster_member_auth() {
       elif _run_with_timeout 15 opencode auth list 2>/dev/null | grep -qi 'openrouter'; then
         LINE="ok"
       else
-        LINE="auth-failed: set OPENROUTER_API_KEY, or run 'opencode auth login' and connect the openrouter provider (the openrouter/z-ai/glm-5.3 default needs it)"; RC=1
+        LINE="auth-failed: set OPENROUTER_API_KEY, or run 'opencode auth login' and connect the openrouter provider (the openrouter/z-ai/glm-5.4 default needs it)"; RC=1
       fi
       ;;
     grok)
       if [ -n "${XAI_API_KEY:-}" ] || [ -s "${GROK_HOME:-$HOME/.grok}/auth.json" ]; then
         LINE="ok"
       else
-        LINE="auth-failed: run 'grok login' ('grok login --device-code' on a host without a browser), or set XAI_API_KEY"; RC=1
+        LINE="auth-failed: run 'grok login' ('grok login --device-auth' on a host without a browser), or set XAI_API_KEY"; RC=1
       fi
       ;;
     kimi)
@@ -2564,7 +2542,7 @@ roster_enroll_member() {
   # Binary detection: absent -> PRINT the official install command (never run
   # it) and return the not-installed code so the caller shows "not installed".
   if ! command -v "$BIN" >/dev/null 2>&1; then
-    echo "not-installed: ${CLI} (binary '${BIN}' absent). Install it yourself — Triforge never runs installers for you:"
+    echo "not-installed: ${CLI} (binary '${BIN:-$(cli_field "$CLI" binary 2>/dev/null)}' absent). Install it yourself — Triforge never runs installers for you:"
     echo "    $(cli_field "$CLI" install)"
     return 10
   fi

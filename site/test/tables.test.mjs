@@ -20,7 +20,7 @@ test('each cell carries its column name, and the table keeps its roles', () => {
 
 test('a code word up to LONG_WORD characters stays whole; a longer one may break', () => {
   const short = 'learnings-researcher';
-  const long = 'hooks/handlers/tool-failure-monitor.sh';
+  const long = 'hooks/handlers/session-start-long-name.sh';
   assert.ok(short.length <= LONG_WORD && long.length > LONG_WORD);
   const out = fitTables(table(['Agent', 'File'], [`<code>${short}</code> + <code>x y</code>`, `<code>${long}</code>`]));
   assert.match(out, new RegExp(`<code><span class="nw">${short}</span></code>`));

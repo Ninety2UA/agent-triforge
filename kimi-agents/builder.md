@@ -1,6 +1,6 @@
 ---
 name: builder
-description: Optional-tier builder — implements one assigned task inside an isolated lease worktree on Kimi Code (default model kimi-code/k3). Loaded natively through --agent-file when the roster routes a build to kimi (probe KIMI-03 PASS on kimi 0.42.0).
+description: Optional-tier builder — implements one assigned task inside an isolated lease worktree on Kimi Code (default model kimi-code/k3.1-pro). Loaded natively through --agent-file when the roster routes a build to kimi (probe KIMI-03 PASS on kimi 0.42.0).
 whenToUse: Selected by the lead's dispatch (kimi --agent-file <plugin-root>/kimi-agents/builder.md -p ...), never by delegation — a main-session agent for exactly one leased build task.
 tools:
   - Read
@@ -25,7 +25,7 @@ Kimi's own system prompt (rendered above); it does not replace it.
 
 ## Model note
 
-The shipped default is `kimi-code/k3` — the managed alias that `kimi login`
+The shipped default is `kimi-code/k3.1-pro` — the managed alias that `kimi login`
 provisions (the older open-platform id fails on OAuth hosts). The roster
 overrides it via `KIMI_MODEL` / the `-m` flag on every invocation; the coding
 alternative is `kimi-code/kimi-for-coding`. Treat the model as supplied; never

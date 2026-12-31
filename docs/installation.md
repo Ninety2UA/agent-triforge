@@ -13,15 +13,14 @@ Core trio:
 ```bash
 # Claude Code ≥ 2.1.277 — the first build that reads a root AGENTS.md (D-037);
 # a claude worker, the shipped builder, needs ≥ 2.1.325 (the sandbox and permission fixes);
-# 2.1.267 first honored `effort:` frontmatter on pinned-default models and the
-# `fable` alias resolves to Fable 5.2 from 2.1.321
+# 2.1.267 first honored `effort:` frontmatter on pinned-default models
 claude --version
 
 # Antigravity CLI ≥ 1.1.27 — https://antigravity.google/cli (run `agy` once interactively to log in)
-agy --model "Gemini 4 Neon (High)" -p "Respond with only: READY"   # pin the model — agy's own default changes with the plan and release
-# On Google's Free or AI Plus plan agy has no Gemini 4 models: test with --model "Gemini 3.8 Flash (High)" (Triforge switches to it on its own)
+agy --model "Gemini Neon (High)" -p "Respond with only: READY"   # pin the model — agy's own default changes with the plan and release
+# On a free plan agy has no Neon: test with --model "Gemini Helium (High)" (Triforge switches to it on its own); agy 1.5 and older list "Gemini 4 Neon (High)", so take the name from `agy models`
 
-# Codex CLI ≥ 0.166.0 (gpt-6.2-astra's minimal client version) — https://github.com/openai/codex
+# Codex CLI ≥ 0.177.0 (gpt-6.3-astra's minimal client version) — https://github.com/openai/codex
 codex exec "Respond with only: READY"
 
 # Python 3 (used by hook handlers for JSON parsing)
@@ -37,7 +36,7 @@ Optional tier. You can add these later through `at-setup` to use them as builder
 ```bash
 # OpenCode ≥ 1.18.20, the V1 line (`npm i -g opencode-ai@1`): the lane refuses V2 (`@opencode/cli`, Homebrew Core), D-049.
 # It needs the OpenRouter provider connected (OPENROUTER_API_KEY or `opencode auth login`)
-opencode run --format json -m openrouter/z-ai/glm-5.3 "Respond with only: READY"
+opencode run --format json -m openrouter/z-ai/glm-5.4 "Respond with only: READY"
 
 # Kimi Code ≥ 0.33.0 — OAuth device-code or API key (`kimi login`)
 kimi -p "Respond with only: READY"
@@ -50,7 +49,7 @@ cursor-agent -p --trust --model grok-4.7-xhigh "Respond with only: READY"
 # consent before enrolling it, and it builds only after a separate opt-in
 devin --model swe-2-flash-medium --respect-workspace-trust false -p "Respond with only: READY"
 
-# Grok Build ≥ 1.0.34 (builder, reviewer or analyst) — `grok login` (`grok login --device-code` without a browser) or XAI_API_KEY
+# Grok Build ≥ 1.0.34 (builder, reviewer or analyst) — `grok login` (`grok login --device-auth` without a browser) or XAI_API_KEY
 grok --model grok-4.7 --output-format json -p "Respond with only: READY"
 ```
 

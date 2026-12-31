@@ -1,5 +1,5 @@
 [personas.plan-checker]
 class = "read"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = true
 max_turns = 10

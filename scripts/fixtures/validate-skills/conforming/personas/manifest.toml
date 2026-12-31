@@ -1,6 +1,6 @@
 # The conforming fixture's manifest: one persona, every field valid.
 [personas.good-persona]
 class = "read"
-tier = "opus-xhigh"
+tier = "opus-medium"
 never_downgrade = false
 max_turns = 8

@@ -76,8 +76,9 @@ fi
 # _cursor_bin — print the Cursor CLI binary to use (D-025, CUR-11). Order:
 #   1. TRIFORGE_CURSOR_BIN when already resolved this session (also honored by
 #      resolve_role's Python BINARY map)
-#   2. `cursor-agent` on PATH (the legacy name Cursor still ships as a symlink)
-#   3. every `agent` on PATH, in order, whose `--version` (15 s, fail-closed
+#   2. the first `cursor-agent` on PATH that is not Grok's (the legacy name
+#      Cursor still ships as a symlink)
+#   3. every `agent` on PATH that is not Grok's, in order, whose `--version` (15 s, fail-closed
 #      timeout wrapper) matches Cursor's ^YYYY.MM.DD-<hex> build id — an
 #      unrelated ~/.grok/bin/agent (prints "grok 0.2.118") is rejected
 # Returns 1 (prints nothing) when none qualifies. PATH is walked by python3 so
@@ -86,32 +87,44 @@ fi
 # hosts and was executed after only an -x check (CWE-377/427). Reuse rides
 # solely on the exported TRIFORGE_CURSOR_BIN; a fresh shell re-resolves, which
 # costs one `--version` per PATH candidate only on hosts without cursor-agent.
+# _cursor_is_grok <path> — 0 when that file is Grok Build's. From 2.0.9 it
+# installs a cursor-agent and an agent of its own, both links to the grok
+# binary: another vendor's CLI, never the Cursor lane. Told by the file's own
+# name and place and by its link's (a folder that is called grok-something does
+# not count), because running it would write into HOME on every
+# resolve.
+_cursor_is_grok() {
+  local L
+  L=$(readlink "$1" 2>/dev/null) || L=""
+  case "$1|$L" in */.grok/*) return 0 ;; esac
+  case "${1##*/}|${L##*/}" in grok*|*"|grok"*) return 0 ;; esac
+  return 1
+}
 _cursor_bin() {
-  if [ -n "${TRIFORGE_CURSOR_BIN:-}" ] && [ -x "$TRIFORGE_CURSOR_BIN" ]; then
+  if [ -n "${TRIFORGE_CURSOR_BIN:-}" ] && [ -x "$TRIFORGE_CURSOR_BIN" ] && ! _cursor_is_grok "$TRIFORGE_CURSOR_BIN"; then
     printf '%s\n' "$TRIFORGE_CURSOR_BIN"; return 0
   fi
   local CAND="" V=""
-  if CAND=$(command -v cursor-agent 2>/dev/null) && [ -n "$CAND" ]; then
-    export TRIFORGE_CURSOR_BIN="$CAND"
-    printf '%s\n' "$CAND"; return 0
+  # cursor-agent is taken by name: Cursor's own writes a config and a cache
+  # when it runs, so its version is not asked either.
+  if CAND=$(command -v cursor-agent 2>/dev/null) && [ -n "$CAND" ] && ! _cursor_is_grok "$CAND"; then
+    export TRIFORGE_CURSOR_BIN="$CAND"; printf '%s\n' "$CAND"; return 0
   fi
   while IFS= read -r CAND; do
-    [ -n "$CAND" ] || continue
-    V=$(_run_with_timeout 15 "$CAND" --version 2>/dev/null | head -1 || true)
-    if printf '%s' "$V" | grep -qE '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]+'; then
+    if [ -z "$CAND" ] || _cursor_is_grok "$CAND"; then continue; fi
+    V=""
+    if [ "${CAND##*/}" = agent ]; then V=$(_run_with_timeout 15 "$CAND" --version 2>/dev/null | head -1 || true); fi
+    if [ "${CAND##*/}" = cursor-agent ] || printf '%s' "$V" | grep -qE '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]+'; then
       export TRIFORGE_CURSOR_BIN="$CAND"
       printf '%s\n' "$CAND"; return 0
     fi
-  done <<AGENTS
-$(python3 -c "${_PY_PRELUDE}
+  done < <(python3 -c "${_PY_PRELUDE}
 import os
 seen = set()
-for d in os.environ.get('PATH', '').split(os.pathsep):
-    c = os.path.join(d, 'agent')
+for c in [os.path.join(d, n) for n in ('cursor-agent', 'agent') for d in os.environ.get('PATH', '').split(os.pathsep)]:
     if os.path.isfile(c) and os.access(c, os.X_OK) and c not in seen:
         seen.add(c); print(c)
 " 2>/dev/null)
-AGENTS
   return 1
 }
 
@@ -208,7 +221,7 @@ invoke_cursor() {
   # burning a timeout window. _cursor_bin: cursor-agent first, verified `agent`
   # fallback (CUR-11 rejects the unrelated ~/.grok/bin/agent).
   if ! CBIN=$(_cursor_bin); then
-    echo "invoke_cursor: ERROR no Cursor CLI on PATH (\`cursor-agent\`, or an \`agent\` whose --version matches YYYY.MM.DD-<hex>) — cannot invoke agent '${AGENT_NAME}'. Fix: install it (curl https://cursor.com/install -fsS | bash), then run \`cursor-agent login\`. No retry (deterministic)." >&2
+    echo "invoke_cursor: ERROR no Cursor CLI on PATH (\`cursor-agent\`, or an \`agent\` whose --version matches YYYY.MM.DD-<hex>) — cannot invoke agent '${AGENT_NAME}'. Fix: install it (curl https://cursor.com/install -fsS | bash), then run \`cursor-agent login\`; or set enabled = false under [members.cursor] in ops/roster.toml. No retry (deterministic)." >&2
     # Write the guidance to OUTPUT_FILE too: a caller (e.g. a review fan-out)
     # that only reads the file must not mistake an empty file for "no findings"
     # (the exact trap AGENTS.md warns about).
@@ -227,9 +240,9 @@ invoke_cursor() {
   local STATUS_OUT=""
   STATUS_OUT=$(_run_with_timeout 15 "$CBIN" status 2>&1) || true
   if ! printf '%s' "$STATUS_OUT" | grep -qi 'logged in'; then
-    echo "invoke_cursor: ERROR agent='${AGENT_NAME}' — cursor-agent is not logged in (\`cursor-agent status\` did not report 'Logged in'). Fix: run \`cursor-agent login\` (or set CURSOR_API_KEY). No retry (deterministic)." >&2
+    echo "invoke_cursor: ERROR agent='${AGENT_NAME}' — cursor-agent is not logged in (\`cursor-agent status\` did not report 'Logged in'). Fix: run \`${CBIN} login\` (or set CURSOR_API_KEY). No retry (deterministic)." >&2
     # Guidance to OUTPUT_FILE too (see binary-missing note above).
-    echo "invoke_cursor: cursor-agent not logged in — run: cursor-agent login (or set CURSOR_API_KEY)" > "$OUTPUT_FILE" 2>/dev/null || true
+    echo "invoke_cursor: cursor-agent not logged in — run: ${CBIN} login (or set CURSOR_API_KEY)" > "$OUTPUT_FILE" 2>/dev/null || true
     INVOKE_FAILURE_CLASS="deterministic"
     _INVOKE_FAILURE_REASON="auth"
     return 1
@@ -300,7 +313,7 @@ ${PROMPT}"
       deterministic)
         case "$_INVOKE_FAILURE_REASON" in
           auth)
-            echo "invoke_cursor: agent=${AGENT_NAME} exit=${EXIT_CODE} auth failure — cursor-agent is not logged in. Fix: run \`cursor-agent login\` (or set CURSOR_API_KEY). No retry (deterministic)." >&2
+            echo "invoke_cursor: agent=${AGENT_NAME} exit=${EXIT_CODE} auth failure — cursor-agent is not logged in. Fix: run \`${CBIN} login\` (or set CURSOR_API_KEY). No retry (deterministic)." >&2
             ;;
           binary-missing)
             echo "invoke_cursor: agent=${AGENT_NAME} exit=${EXIT_CODE} — \`cursor-agent\` disappeared from PATH mid-run. Fix: install it (curl https://cursor.com/install -fsS | bash), then run \`cursor-agent login\`. No retry (deterministic)." >&2
@@ -314,7 +327,7 @@ ${PROMPT}"
         # line for the signed-out shape.
         cat "$ERR" "$RAW" > "$OUTPUT_FILE" 2>/dev/null || true
         if [ "$_INVOKE_FAILURE_REASON" = "auth" ]; then
-          echo "invoke_cursor: cursor-agent not logged in — run: cursor-agent login (or set CURSOR_API_KEY)" >> "$OUTPUT_FILE" 2>/dev/null || true
+          echo "invoke_cursor: cursor-agent not logged in — run: ${CBIN} login (or set CURSOR_API_KEY)" >> "$OUTPUT_FILE" 2>/dev/null || true
         fi
         rm -f "$RAW" "$ERR"
         return "$EXIT_CODE"

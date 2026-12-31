@@ -4,7 +4,7 @@ description: "Use when executing a validated plan of two or more tasks: leases, 
 metadata:
   triforge-consumer: "the lead"
   triforge-phase: "2 (build)"
-  version: "4.3.2"
+  version: "4.4.0"
 ---
 
 # Wave Orchestration
@@ -52,7 +52,7 @@ Non-derivable facts:
 - Every lease call first compares the git state with the lead's baseline; a change the lead did not make returns 44, and `lease_rebaseline` accepts only a change you have read.
 - `ops/CHANGELOG.md` rows: the line `lease_attribution <task>` prints.
 
-References: [builder-pool-protocol.md](references/builder-pool-protocol.md) (per-task loop, promotion gate, protected-path override, attribution, merge order, rationalizations) · [failure-handling.md](references/failure-handling.md) (report-missing, same-error kill, reflection, risk scoring) · [integrity-escalations.md](references/integrity-escalations.md) (rc 44) · [model-routing.md](references/model-routing.md) (ladder pointer, never-downgrade trio, Fable override) · [claude.md](references/claude.md) (Claude Code forms, the `lease_wait` call) · [example.md](references/example.md) (a four-wave plan).
+References: [builder-pool-protocol.md](references/builder-pool-protocol.md) (per-task loop, promotion gate, protected-path override, attribution, merge order, rationalizations) · [failure-handling.md](references/failure-handling.md) (report-missing, same-error kill, reflection, stopping an executor) · [integrity-escalations.md](references/integrity-escalations.md) (rc 44) · [model-routing.md](references/model-routing.md) (ladder pointer, never-downgrade trio) · [claude.md](references/claude.md) (Claude Code forms, the `lease_wait` call) · [example.md](references/example.md) (a four-wave plan).
 
 ## Rulings, not stalls
 
@@ -83,4 +83,4 @@ The default is sub-agent mode (< 5 tasks per wave): each task runs as a parallel
 
 ## Output
 
-After execution, produce: the wave execution summary (tasks per wave, pass/fail, risk scores past threshold); integration verification results per wave and the final verification (tests, build, lint); every `Ruling:` and `Stop:` line in order; report-missing and escalated leases with their output paths; every rc 44 and how it was resolved (rebaselined or reclaimed); `ops/TASKS.md` with every task Done or Blocked.
+After execution, produce: the wave execution summary (tasks per wave, pass/fail, executors stopped); integration verification results per wave and the final verification (tests, build, lint); every `Ruling:` and `Stop:` line in order; report-missing and escalated leases with their output paths; every rc 44 and how it was resolved (rebaselined or reclaimed); `ops/TASKS.md` with every task Done or Blocked.

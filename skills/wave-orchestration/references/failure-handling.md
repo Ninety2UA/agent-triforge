@@ -1,6 +1,6 @@
 # Failure handling
 
-What the lead does when a lease comes back without a report, when the same error recurs, after a hard task, and when an executor's risk accumulates. The reflection questions every retry must answer first are in the core skill (Step 3).
+What the lead does when a lease comes back without a report, when the same error recurs, after a task that taught something, and when an executor goes off its task. The reflection questions every retry must answer first are in the core skill (Step 3).
 
 ## Report-missing leases
 
@@ -18,14 +18,9 @@ Track error recurrence per executor:
    - **Reassign** the task to a fresh executor with context: "Previous executor failed 3+ times on this error: [error fingerprint]. Do NOT repeat the same approach. Try a fundamentally different strategy."
 3. Log killed executors in the wave execution summary
 
-## Post-task reflection (conditional)
+## Post-task reflection
 
-After a task completes, check if reflection is warranted:
-- Task took **>3 retries/iterations** to complete, OR
-- Task produced **test failures** that required fixes, OR
-- Task modified **>5 files**
-
-If any condition is met, append a reflection entry to `ops/MEMORY.md`:
+When a task taught something the next one needs (a surprise, a failed approach, a convention nobody wrote down), append it to `ops/MEMORY.md`:
 
 ```markdown
 ## Reflection: [task ID] ([date])
@@ -34,13 +29,6 @@ If any condition is met, append a reflection entry to `ops/MEMORY.md`:
 - **Improvement:** [One prompt or process improvement suggestion]
 ```
 
-Skip reflection for tasks that completed cleanly on first attempt.
+## Stopping an executor
 
-## Risk scoring during execution
-
-Track risk accumulation per executor:
-- Revert of own changes: +15%
-- Each file modified beyond task scope: +20%
-- Each multi-file change: +5%
-- Halt executor when risk > 20% or file changes > 50 (`lease_stop <task_id>` for a lease builder)
-- Escalate to lead for manual review
+Stop an executor (`lease_stop <task_id>` for a lease builder) that keeps reverting its own work or edits files outside its task, then rule on the task: reassign it, re-scope it, or stop the wave for the user.

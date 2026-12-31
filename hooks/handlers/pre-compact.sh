@@ -69,8 +69,9 @@ if [ -f "ops/STATE.md" ]; then
 fi
 
 # Write minimal checkpoint (must be fast)
-cat > "ops/STATE.md" << EOF
-# Session state
+# printf, not a heredoc: bash 5.1+ writes a heredoc into a pipe, and on a host
+# short of pipe memory that write never returns, which hangs the hook.
+printf '%s\n' "# Session state
 <!-- Auto-checkpoint before context compaction: $TIMESTAMP -->
 
 ## Current phase
@@ -85,8 +86,7 @@ $CURRENT_PHASE
 ## Next actions
 1. Resume from current phase after context compaction
 2. Re-read ops/TASKS.md for task details
-3. Re-read ops/MEMORY.md for architectural context
-EOF
+3. Re-read ops/MEMORY.md for architectural context" > "ops/STATE.md"
 
 # Lease snapshot (KTD-4/U9): with an active ledger, a post-compaction resume
 # must reconstruct wave state from ops/leases.toml instead of restarting the

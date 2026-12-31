@@ -12,9 +12,5 @@ When you pick the model yourself (a builder task, the `team-lead` persona's agen
 
 The ladder is defined once — `TRIFORGE_MODEL_LADDER` in `$ROOT/scripts/lib/registry.sh`; `triforge_ladder` prints it after sourcing `$ROOT/scripts/invoke-external.sh`. Never downgrade security-sentinel, plan-checker, or findings-synthesizer.
 
-- Pick the smallest downgrade that fits the task — don't skip to Sonnet when Opus/xhigh would do.
+- Pick the smallest downgrade that fits the task — don't skip to Sonnet when Opus at `medium` would do.
 - Only downgrade for tasks with clear rubrics and limited scope.
-
-## Spawn-time Fable override
-
-When the newest `ops/research/*-probe-record.md` (`latest_probe_record` in `$ROOT/scripts/invoke-external.sh`), row CC-02, shows Fable PASS on the host, the top tier is `fable`: `dispatch_persona` applies it to the top-tier personas (the never-downgrade trio among them), and the lead applies it when it spawns the `team-lead` persona. The Claude Code spawn parameter that carries the override for team-lead is named in the claude reference.
