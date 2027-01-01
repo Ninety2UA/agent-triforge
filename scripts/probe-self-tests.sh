@@ -7,7 +7,8 @@
 # notices (R40), the skills refresh's destructive paths, the [lead] table,
 # ledger approvals, the worker marker, lead-side git hardening, detached
 # leases with lease_wait, the claude -p lane, the persona-bearing skill
-# blocks under zsh and bash, and at-review's blocks run verbatim).
+# blocks under zsh and bash, at-review's blocks run verbatim, and reviews by
+# other providers over ACP).
 #
 # NOT a standalone script: sourced by scripts/probe-capabilities.sh after the
 # per-CLI sections, inside the same shell, so it uses the harness's helpers
@@ -11140,6 +11141,10 @@ rm -rf "$_S25"
 #   core-blocked  the analyst on opencode (DONE), the reviewer on devin
 #                 (BLOCKED): REVIEW_ANTIGRAVITY only, the BLOCKED named;
 #                 devin's prompt holds the package
+#   off           [peers] review = "off" under a Claude Code and under a Codex lead:
+#                 no other provider's CLI runs, optional lanes included; the
+#                 analyst's persona goes to the lead's own CLI, the reviewer to
+#                 a sub-agent (rc 40) or the local Codex call
 #   big           40 added files, a diff over the cap: the inventory names all
 #                 40, the inline diff is cut and names full.diff, which holds
 #                 all 40; the package stays within 116000 bytes and the kimi
@@ -11447,8 +11452,8 @@ O=$( _s26_reset
   S=""
   for N in opencode kimi cursor-agent devin grok; do S="${S}${S:+,}$(cat "$_S26/log/$N.0.seen" 2>/dev/null || true)"; done
   echo "main-opt:rc=${R}:seen=${S}:opencode-failed=$(grep -c '^review: opencode reviewer lane FAILED rc=1 ' "$_S26/mn.opt.err" 2>/dev/null || true):grok-failed=$(grep -c '^review: grok reviewer lane FAILED rc=' "$_S26/mn.opt.err" 2>/dev/null || true)"
-  for N in opencode kimi cursor-agent devin grok; do echo "main-opt-prompt-${N}:$(_s26_marks "$(_s26_argv "$N" 'REVIEW_<YOUR_CLI>.md')"):rule=$(_s26_rule "$(_s26_argv "$N" 'REVIEW_<YOUR_CLI>.md')")"; done
-  for N in opencode kimi cursor-agent devin grok; do echo "main-judge-opt-${N}:$(_s26_judge "$(_s26_argv "$N" 'REVIEW_<YOUR_CLI>.md')")"; done
+  for N in opencode kimi cursor-agent devin grok; do echo "main-opt-prompt-${N}:$(_s26_marks "$(_s26_argv "$N" 'Return the whole review as your final response. Do not write a file.')"):rule=$(_s26_rule "$(_s26_argv "$N" 'Return the whole review as your final response. Do not write a file.')")"; done
+  for N in opencode kimi cursor-agent devin grok; do echo "main-judge-opt-${N}:$(_s26_judge "$(_s26_argv "$N" 'Return the whole review as your final response. Do not write a file.')")"; done
   echo "main-files:$(_s26_files "$_S26/mn")"
   echo "main-lanes:$(paste -sd, "${RUN:-$_S26/none}/lanes" 2>/dev/null || true)"
   rm -f "$_S26/cfg/barrier" )
@@ -11910,6 +11915,24 @@ _S26_FAIL="${_S26_FAIL}$(_self_expect coverage-optional-ok "$O" \
   '^cov-optionalok:core=0:syn=0:files=REVIEW_ANTIGRAVITY,REVIEW_CODEX,REVIEW_DEVIN,REVIEW_OPENCODE:blocked=0:last=Coverage: complete:gaps=$')"
 rm -f "$_S26/cfg/agy.ans"
 
+# off: [peers] review = "off" under both leads. No other provider's CLI runs, the
+# optional lanes included; the analyst's persona runs on the lead's own CLI, and
+# the reviewer is a sub-agent under Claude Code and the local Codex call under Codex
+_s26_fixture "$_S26/of" "${_S26_KIMI}"'[peers]\nreview = "off"\n'
+_s26_fixture "$_S26/ofx" '[lead]\ncli = "codex"\n\n'"${_S26_KIMI}"'[peers]\nreview = "off"\n'
+O=$( for _T in of:claude ofx:codex; do
+    C=${_T%%:*} L=${_T#*:}
+    _s26_reset
+    R=$(_s26_run "$C" "$_S26/$C" pkg REVIEW_PKG= TRIFORGE_TEST_LEAD="$L"); P=$(_s26_pkg "$C")
+    R=$(_s26_run "$C" "$_S26/$C" coreoff REVIEW_PKG="$P" TRIFORGE_TEST_LEAD="$L")
+    RUN=$(sed -n 's/^review: run directory \([^ ]*\) .*/\1/p' "$_S26/$C.coreoff.out" 2>/dev/null | head -1 || true)
+    R2=$(_s26_run "$C" "$_S26/$C" opt REVIEW_PKG="$P" REVIEW_RUN="$RUN" TRIFORGE_TEST_LEAD="$L")
+    echo "off-${L}:core=${R}:opt=${R2}:runs=$(sort "$_S26/log/runs" 2>/dev/null | paste -sd, - || true):files=$(_s26_files "$_S26/$C"):lanes=$(paste -sd, "$RUN/lanes" 2>/dev/null || true):said=$(grep -c '^peers: reviews by other providers are off' "$_S26/$C.coreoff.out" 2>/dev/null || true),$(grep -c '^review: optional reviewers are off' "$_S26/$C.opt.out" 2>/dev/null || true):fallback=$(grep -A1 -hx -- '--cli' "$_S26/log"/persona.* 2>/dev/null | tail -1 || true):sub=$(grep -c "^review: the lead's own CLI holds the reviewer role" "$_S26/$C.coreoff.err" 2>/dev/null || true)"
+  done )
+_S26_FAIL="${_S26_FAIL}$(_self_expect off "$O" \
+  '^off-claude:core=0:opt=0:runs=:files=:lanes=ops/REVIEW_ANTIGRAVITY\.md,ops/REVIEW_CODEX\.md:said=1,1:fallback=claude:sub=1$' \
+  '^off-codex:core=0:opt=0:runs=codex:files=REVIEW_CODEX:lanes=ops/REVIEW_ANTIGRAVITY\.md,ops/REVIEW_CODEX\.md:said=1,1:fallback=codex:sub=0$')"
+
 # big: 40 added files, a diff over the cap
 _s26_fixture "$_S26/bg" "$_S26_KIMI"
 ( cd "$_S26/bg" && export HOME="$_S26/home" GIT_CONFIG_NOSYSTEM=1 && mkdir -p big && python3 -c '
@@ -11921,7 +11944,7 @@ for i in range(1, 41):
 O=$( _s26_reset
   R=$(_s26_run bg "$_S26/bg" pkg REVIEW_PKG=); P=$(_s26_pkg bg)
   R2=$(_s26_run bg "$_S26/bg" opt REVIEW_PKG="$P" REVIEW_RUN="$(_s26_emptyrun bg)")
-  A=$(_s26_argv kimi 'REVIEW_<YOUR_CLI>.md')
+  A=$(_s26_argv kimi 'Return the whole review as your final response. Do not write a file.')
   FD=$(sed -n 's/.*The full diff, every file, is in \(.*full\.diff\): read it there\..*/\1/p' "$A" 2>/dev/null | head -1 || true)
   PB=$(wc -c < "$P/package.md" 2>/dev/null | tr -d ' ' || true)
   LG=$(cat "${A%.argv}.longest" 2>/dev/null || true)
@@ -12012,7 +12035,7 @@ _S26_FAIL="${_S26_FAIL}$(_self_expect scrub "$O" '^scrub-lib:openai \[REDACTED-K
   '^scrub-lib:prose \\nrisk-assessment-material$' '^scrub-copies:same$')"
 unset _S26_SCRUB
 
-_S26_CAP="at-review's blocks run verbatim (R23, R24, KTD18): the lead's integrity check before the skill's first git call (a planted filter or fsmonitor never runs; no package, so no lane), one review package per cycle for every lane, the specialist personas included (each [R] task with its fields, the inventory with untracked files, those outside ops/ and dot directories also in the diff as new files, the inline diff within the cap, the full diff in a file the prompt names; an invalid REVIEW_BASE or a failed git call stops the review), promotion on the CLI's final answer (an optional lane only on rc 0 and DONE; never BLOCKED in a core role, read from a core answer's last line; Codex's last-message file on every attempt, its quoted tool output ignored, in the lease lane too), no retry of an interrupted run, the lanes in parallel, and every key shape scrubbed from what lands in ops/ (KTD-14, both _scrub copies alike)"
+_S26_CAP="at-review's blocks run verbatim (R23, R24, KTD18): the lead's integrity check before the skill's first git call (a planted filter or fsmonitor never runs; no package, so no lane), one review package per cycle for every lane, the specialist personas included (each [R] task with its fields, the inventory with untracked files, those outside ops/ and dot directories also in the diff as new files, the inline diff within the cap, the full diff in a file the prompt names; an invalid REVIEW_BASE or a failed git call stops the review), promotion on the CLI's final answer (an optional lane only on rc 0 and DONE; never BLOCKED in a core role, read from a core answer's last line; Codex's last-message file on every attempt, its quoted tool output ignored, in the lease lane too), no retry of an interrupted run, the lanes in parallel, no call to another provider while [peers] review is \"off\", and every key shape scrubbed from what lands in ops/ (KTD-14, both _scrub copies alike)"
 if [ -z "$_S26_FAIL" ]; then
   row "SELF-26" "claude" "$_S26_CAP" "PASS" "integrity (Claude Code layout, and the Codex layout: project-tier copy, locator through the pointer): lease + rebaseline + clean filter and fsmonitor in .git/config -> preflight 0, package block rc 44 naming .git/config, no package, dispatch (learnings gate inside) and optional blocks refuse, 0 lane runs, 0 personas, no run directory, filter and fsmonitor never ran; never leased: rc 0, no ledger, lead dir = gitconfig; main: untracked file listed and in the diff as a new file, an untracked ops/ record, Credentials.JSON, gcp-credentials.json, a file holding an AWS key shape and the bootstrap's dot-directory files listed by name only (s26_token_test.py and test_credentials.py still diffed); the Phase 5 delta helpers under bash and zsh: a second save keeps the first list, an unchanged tree prints nothing, a new, changed or removed untracked file, a tracked edit and a file moved into ops/archive/ print and bookkeeping does not, odd names listed, no list counts paths outside dot directories, a snapshot naming no commit rc 3, a broken index rc 1; learnings match through the untracked path; 5 specialists + learnings-researcher started (persona recorders) in one run directory, the specialists on package.md, every brief naming full.diff; the lane list: 2 core, 5 persona, 5 optional lanes;core lanes released together, REVIEW_ANTIGRAVITY (cursor) and REVIEW_CODEX (prose + verdict) though the codex transcript quotes Status: BLOCKED; cursor's core prompt holds the package; optional lanes released together (5/5), each prompt with both changes, the [R] row, the untracked name, the inventory and the diff; REVIEW_CURSOR/DEVIN/KIMI only, opencode (DONE, exit 1) and grok (DONE, max_tokens) FAILED; codex with the schema off still writes its last-message file and is promoted from it, an answer ending in Status: BLOCKED is not, nor a retry's BLOCKED answer after a first run that wrote a verdict (2 runs); an agy answer quoting Status: BLOCKED in a finding promoted, one ending in it not; agy, codex, opencode, kimi and cursor exiting 130 -> rc 130 interrupted, one run each; the package holds each [R] task with its indented fields, also past a blank line inside the task, no unmarked task, and names ops/TASKS.md and ops/CONTRACTS.md by absolute path; every comment fetch at-resolve-pr names paginates, and each, run through a stub gh with 35 comments on two pages, returns all 35 (without the flag 30); a codex builder lease runs with -o <out>.last and lease_collect reads its report there (DONE -> review over a quoted BLOCKED, no Status -> rc 80 over a quoted DONE); devin BLOCKED as reviewer not promoted, its prompt holds the package; 40-file diff over the cap: inventory 40, cut, full.diff 40, package <= 116000, kimi argv < 120000; REVIEW_BASE naming no commit and git diff rc 128 stop the review (rc 1, no package, no lane); REVIEW_BASE=main named; _scrub (common.sh's, which the blocks load, and probe-capabilities.sh's, printing the same): sk-, AIza, ghp_, xoxb-, Bearer, JWT, github_pat_ (first part ending in ghp), xai-, AKIA and ASIA samples redacted whole, REVIEW_ONLY re-runs the lanes it names inside the cycle (core, optional, persona, under bash and zsh), archiving only theirs, with the lists, the other lanes and the single verdict fold kept, and refuses a name off the list or a missing run directory; the skills' pointers resolve; an sk- key at the line start, after a non-alphanumeric or behind a literal \\n, \\t, \\u0022, an ANSI colour, %3D or %22 too, look-alike prose (xai-org, Task-completion, risk-assessment, a literal \\nrisk-assessment-material) kept" "static"
 else
@@ -12185,8 +12208,8 @@ rm -rf "$_S22"
 # ends at once) and persona_wait returns 75 while one
 # it names has no exit code, and 64, as the real one does, for a run dir with
 # no runs or an unknown name; dispatch_role, invoke_antigravity and _scrub are
-# stubs too, and resolve_role, cli_field and _lease_parse_status answer the
-# dispatch block's promotion check for the core roles. Each review case hands
+# stubs too, and cli_field and _lease_parse_status answer the dispatch
+# block's promotion check for the core roles. Each review case hands
 # the dispatch block a review package directory (REVIEW_PKG: package.md and
 # the inventory its learnings gate reads); the specialists must take
 # package.md as their input and every brief must name its full.diff. Review
@@ -12296,10 +12319,13 @@ invoke_antigravity() {
   printf 'ANALYSIS of the current topic\n' > "$3"; echo SUCCESS > "$3.status"
 }
 _scrub() { cat; }
-# the review dispatch block's promotion check (_promote_ok) reads the role's
-# CLI and its tier: the shipped core roles, whose stub answers carry no
-# Status line (the real parser prints MISSING for them)
-resolve_role() { case "$1" in analyst) printf 'antigravity\t-\t-\n' ;; *) printf 'codex\t-\t-\n' ;; esac; }
+# the check before the lanes (S23_PREPARE: its rc), how a lane was reached, and the lead's CLI
+peer_prepare() { _s23_log "peer_prepare $*"; return "${S23_PREPARE:-0}"; }
+peer_header() { echo "transport=stub"; }
+resolve_lead() { printf 'claude\tdefault\n'; }
+# the review dispatch block's promotion check (_promote_ok) reads the tier of
+# the CLI that answered: a core one, whose stub answers carry no Status line
+# (the real parser prints MISSING for them)
 cli_field() { echo core; }
 _lease_parse_status() { echo MISSING; }
 S23STUB
@@ -14776,7 +14802,7 @@ _s16c_do() {
       -u LEAD_CHOICE -u ROLE -u ROLE_CLI -u ROLE_MODEL -u ROLE_EFFORT -u MEMBER -u MEMBER_MODEL -u MEMBER_ENABLED \
       -u DEVIN_MODEL -u DEVIN_CONSENT -u INSTR_OP -u INSTR_FILE -u INSTR_YES -u COMMIT_YES \
       HOME="$_S16C/home" PATH="$_S16C/bin:$_S16C/tools:/usr/bin:/bin:/usr/sbin:/sbin" TMPDIR="$_S16C/tmp" \
-      GIT_CONFIG_NOSYSTEM=1 SKILL_DIR="$REPO_ROOT/skills/at-setup" S16C_ROOT="$REPO_ROOT" "$@" \
+      GIT_CONFIG_NOSYSTEM=1 TRIFORGE_PEERS_TRANSPORT=direct SKILL_DIR="$REPO_ROOT/skills/at-setup" S16C_ROOT="$REPO_ROOT" "$@" \
       ${TIMEOUT_BIN:+"$TIMEOUT_BIN"} ${TIMEOUT_BIN:+-k10s} ${TIMEOUT_BIN:+120} "$SH" "$_S16C/blocks/$B.sh" ) < /dev/null > "$_S16C/out" 2>&1 || RC=$?
   echo "${L}:exit=${RC}"
   sed "s#^#${L}:#" "$_S16C/out"
@@ -14946,17 +14972,19 @@ kept:model=$(_s16c_field "$P" devin model):consent=$(if [ "$(_s16c_field "$P" de
     '^noconsent:rc=2$' '^noconsent:roster_write_member: REFUSED — enrolling devin needs the user consent on record' '^after-no:.*:devin=-$' \
     '^yes:rc=0$' '^change:rc=0$' '^kept:model=swe-2-high:consent=kept:user $')"
 
-  # egress: the block prints the disclosure the helper computes
+  # egress: the block prints the disclosure the helper computes, then how each
+  # reviewer is reached (SELF-32 tests those lines; the direct transport fetches nothing)
   P="$_S16C/egress-$N"
   _s16c_repo "$P" '\n[members.grok]\nenabled = true\nmodel = "grok-4.7"\n' || _S16_FAIL="${_S16_FAIL} c-egress-$N(fixture)"
   O="$(_s16c_do egress "$_s16c_sh" "$P" egress)"
   _S16C_DIRECT=$(_s16c_do egress "$_s16c_sh" "$P" edirect | grep -v '^egress:exit=' || true)
   O="$O
-same:$(if [ "$(printf '%s\n' "$O" | grep -v -e '^egress:exit=' -e '^egress:rc=' || true)" = "$_S16C_DIRECT" ]; then echo yes; else echo no; fi)"
+same:$(if [ "$(printf '%s\n' "$O" | grep -v -e '^egress:exit=' -e '^egress:rc=' -e '^egress:peers' || true)" = "$_S16C_DIRECT" ]; then echo yes; else echo no; fi)"
   _S16_FAIL="${_S16_FAIL}$(_self_expect "c-egress-$N" "$O" '^egress:exit=0$' '^egress:rc=0$' \
     '^egress:egress: Claude Code sends the prompts and code to Anthropic$' '^egress:egress: Antigravity CLI sends the prompts and code to Google$' \
     '^egress:egress: Codex CLI sends the prompts and code to OpenAI$' '^egress:egress: Grok Build sends the prompts and code to xAI$' \
-    '^egress:home: Grok Build runs as you, so it can read the credential files under [^ ]*/c/home and send them to xAI$' '^same:yes$')"
+    '^egress:home: Grok Build runs as you, so it can read the credential files under [^ ]*/c/home and send them to xAI$' '^same:yes$' \
+    '^egress:peers: review = on, transport = direct, fallback = direct' '^egress:peers: grok: ' '^egress:peers rc=0$')"
 done
 
 # headless: a Codex session calls the primitives in the order the check
@@ -17691,6 +17719,755 @@ else
 fi
 rm -rf "$_S30"
 unset _S30_OUT _S30_HITS _S30_N _S30_NEG _S30_WANT _S30_GOT _s30_r
+
+# SELF-32 (4.5.0): reviews by other providers over ACP, without a network
+# or a model: scripts/lib/acp.sh and scripts/lib/acp-peer.sh against a stub npx
+# that plays a recorded JSON stream, and stub CLIs that record a direct call.
+# Every case runs in a folder of its own, its HOME, under /bin/bash and under
+# /bin/zsh, several at a time.
+#   codex, claude, agy, opencode  the route's whole command line, its working
+#             folder, its rules and the environment it gets; the answer, the
+#             record and the files beside it
+#   oldnode, none, noeffort  what is not ready goes to the direct call with the
+#             reason in <out>.transport, or runs not at all with fallback none
+#   config    an acpx config file the guard refuses: rc 69, nothing called; one
+#             that only sets a timeout: the route runs
+#   verdict   what counts as the Codex verdict; quoted JSON is none
+#   ended     a run that ended without an answer, in every way: never a second
+#             call once the prompt was or may have been sent; the direct call
+#             only when the stream proves it was not
+#   time      out of time: rc 124, no second call, nothing left running
+#   overload  one more attempt on the same route, only for an overload of the
+#             prompt itself; when the second does not start, the review was sent
+#   damaged   a stream with a line nobody can read is no answer and no proof
+#   stale     an earlier run's verdict and record do not survive a new one
+#   stopped   a review whose shell gets a signal, at the peer and at the fetch:
+#             what it started stops, its folder goes; the same when only the
+#             shell of the whole block gets it, when the worker gets it too, and
+#             while the review waits for another fetch; a signal to the fetch
+#             alone ends the review, with no direct call
+#   stubborn  npm that ignores the signal at the end of its time: the next fetch
+#             waits until it is gone
+#   cut       a worker that gets a signal: its exit code stays, no retry
+#   npm       a version npm cannot resolve: one refresh, then the direct call,
+#             the user's npm settings as they were
+#   served    the model that answered: confirmed, another one, none reported
+#   lanes     two lanes at once without a preparation take turns fetching, and
+#             fetch nothing after one; the lead's own provider never uses ACP
+#   prepare   the lines and the exit code of peer_prepare and peer_status; what
+#             it could not fetch no lane fetches again, and the direct call has
+#             the lane's whole time
+#   oldcli    a Codex, Claude Code or agy without what its rules need: direct
+#   agents    a project's Codex agent file nobody can read: rc 69; its
+#             output_schema and a linked OpenCode brief name nothing outside
+#   roster    an unknown key or value under [peers]: rc 5
+#   own       the read rules a user and a project set for Claude Code, Antigravity
+#             and OpenCode themselves hold over ACP, from the folder the peer
+#             starts in; a rules file nobody can read refuses the review; a call a
+#             rule refused is in the record, the account's address nowhere
+#   block     at-review's dispatch block over ACP: the headers it writes, and no
+#             lane at all when a core reviewer is refused
+#   only      a round that re-runs one lane asks nothing of the other reviewer
+#   off       with these reviews off, the answer of the lead's own CLI counts
+#   kept      an answer that was not promoted is not promoted by a later round
+#             under another roster
+#   refused   a checkout that Claude Code's lane refuses: rc 69 before the start
+#   parity    the copied block is what its digest says, and one changed byte is
+#             found; a worker with one weaker option fails the codex case
+# physical paths, as the worker prints them
+_S32="$(cd "$WORK" && pwd -P)/self32"
+_S32_LIB="$(cd "${_SELF_DIR}/lib" && pwd -P)"
+_S32_BLOCK_SHA=b3bb4f0c5aa4a63a429c75d85b0938c9434f1b2d8b6cba265f39bdf985082686
+_S32_STUB_SHA=eb19b10f83513bc2c8370f972b2d975a456748a49f84c9dc4eb677b6168ff459
+mkdir -p "$_S32/bin" "$_S32/nm/.bin" "$_S32/nm/acpx" "$_S32/nm/@agentclientprotocol/codex-acp" "$_S32/nm/@agentclientprotocol/claude-agent-acp" "$_S32/nm0/.bin" "$_S32/nm0/acpx" "$_S32/blocks"
+printf '{"name":"acpx","version":"0.28.0"}\n' | tee "$_S32/nm/acpx/package.json" > "$_S32/nm0/acpx/package.json"
+printf '{"version":"2.18.0"}\n' > "$_S32/nm/@agentclientprotocol/codex-acp/package.json"
+printf '{"version":"0.120.1"}\n' > "$_S32/nm/@agentclientprotocol/claude-agent-acp/package.json"
+
+# The stubs know their case by HOME, the one variable every lane hands on.
+# npx logs its words, its folder and its environment, then starts what comes
+# after -- with the packages' folder first on PATH, as npx does.
+cat > "$_S32/bin/npx" <<'EOF'
+#!/bin/sh
+D="$HOME/s32"
+printf '%s\n' "$@" > "$D/npx.$$.argv"; pwd -P > "$D/npx.$$.cwd"; env > "$D/npx.$$.env"
+echo "npx $$" >> "$D/runs"
+NM=$(cat "$D/nm")
+N=$(grep -c '^npx ' "$D/runs")
+M=$(cat "$D/npx.mode" 2>/dev/null)
+if [ "$M" = late ]; then sleep 4; M=etarget; fi
+if [ "$M" = hang ]; then echo "$$" > "$D/hang.pid"; exec sleep 60; fi
+if [ "$M" = stubborn ]; then
+  for P in $(cat "$D/up" 2>/dev/null); do kill -0 "$P" 2>/dev/null && echo overlap >> "$D/runs"; done
+  echo "$$" >> "$D/up"
+  if [ "$N" = 1 ]; then trap '' TERM; sleep 60; fi
+fi
+if [ "$M" = plant ]; then mkdir -p "$HOME/.acpx"; echo '{"auth":{"a":"b"}}' > "$HOME/.acpx/config.json"; fi
+if [ "$M" = etarget ] || { [ "$M" = etarget-once ] && [ "$N" = 1 ]; }; then
+  echo 'npm error code ETARGET' >&2
+  echo 'npm error notarget No matching version found for acpx@>=0.18.0 <=0.28.0 with a date before 1/1/2026.' >&2
+  exit 1
+fi
+if [ "$M" = none ]; then printf 'npm error code ENOVERSIONS\nnpm error No versions available for acpx\n' >&2; exit 1; fi
+if [ "$M" = slow ]; then
+  if ! mkdir "$D/busy" 2>/dev/null; then echo overlap >> "$D/runs"; fi
+  sleep 1; rmdir "$D/busy" 2>/dev/null
+fi
+while [ "$1" != -- ]; do shift; done
+shift
+PATH="$NM/.bin:$PATH"; export PATH
+exec "$@"
+EOF
+# acpx copies the run folder for the checks, then plays stream.<n> (the n-th
+# run) or stream, and ends with acpx.rc, by a signal, or never (hang)
+cat > "$_S32/nm/.bin/acpx" <<'EOF'
+#!/bin/sh
+D="$HOME/s32"
+echo "acpx $$" >> "$D/runs"
+N=$(grep -c '^acpx ' "$D/runs")
+cp -RP "$(dirname "$PWD")" "$D/run.$N" 2>/dev/null
+env > "$D/acpx.$N.env"
+if [ -f "$D/stream.$N" ]; then cat "$D/stream.$N"; else cat "$D/stream" 2>/dev/null; fi
+case "$(cat "$D/acpx.end" 2>/dev/null)" in
+  hang) echo "$$" > "$D/hang.pid"; exec sleep 60 ;;
+  kill) kill -9 $$ ;;
+  worker) kill -9 "$PPID"; exit 0 ;;
+  worker-term) kill -TERM "$PPID"; exec sleep 60 ;;
+esac
+exit "$(cat "$D/acpx.rc.$N" 2>/dev/null || cat "$D/acpx.rc" 2>/dev/null || echo 0)"
+EOF
+printf '#!/bin/sh\ncat "$HOME/s32/node" 2>/dev/null || echo 24.24.0\n' > "$_S32/bin/node"
+cat > "$_S32/bin/codex" <<'EOF'
+#!/bin/sh
+case "$1" in --version) echo "codex-cli 0.180.0"; exit 0 ;; features) exit 0 ;; sandbox) [ -e "$HOME/s32/oldcli" ] || echo "  --permission-profile <NAME>"; exit 0 ;; esac
+echo codex >> "$HOME/s32/runs"
+ps -o args= -p "$PPID" | grep -oE ' [0-9]+s' | tail -1 | tr -d ' ' > "$HOME/s32/limit"; printf '%s\n' "$@" > "$HOME/s32/direct.argv"
+P=""; for A in "$@"; do if [ "$P" = -o ]; then printf 'DIRECT-ANSWER\n' > "$A"; fi; P=$A; done
+echo DIRECT-ANSWER
+EOF
+cat > "$_S32/bin/claude" <<'EOF'
+#!/bin/sh
+case "$1" in --version) echo "2.1.358 (Claude Code)"; exit 0 ;; --help) [ -e "$HOME/s32/oldcli" ] || echo "  --safe-mode"; exit 0 ;; esac
+printf '%s\n' "$@" > "$HOME/s32/claude.argv"
+echo claude >> "$HOME/s32/runs"
+echo '{"type":"result","subtype":"success","is_error":false,"num_turns":1,"session_id":"7d0f3a52-1b2c-4d5e-8f90-0123456789ab","result":"DIRECT-ANSWER"}'
+EOF
+cat > "$_S32/bin/agy" <<'EOF'
+#!/bin/sh
+case "$1" in
+  --version) echo "agy 1.6.7"; exit 0 ;;
+  --help) [ -e "$HOME/s32/oldcli" ] || echo "  --settings <JSON>"; echo "  acp  Start the Agent Client Protocol server"; exit 0 ;;
+  models) printf 'gemini-4-neon-high\tGemini Neon (High)\ngemini-4-neon-xhigh\tGemini Neon (XHigh)\n'; exit 0 ;;
+  agents) exit 0 ;;
+esac
+printf '%s\n' "$@" > "$HOME/s32/agy.argv"
+echo agy >> "$HOME/s32/runs"
+echo '{"status":"SUCCESS","response":"DIRECT-ANSWER","denied_actions":[]}'
+EOF
+cat > "$_S32/bin/opencode" <<'EOF'
+#!/bin/sh
+case "$1" in --version) cat "$HOME/s32/opencode" 2>/dev/null || echo 1.19.6; exit 0 ;; auth|models) echo openrouter; exit 0 ;; esac
+echo opencode >> "$HOME/s32/runs"
+printf 'DIRECT-ANSWER\nStatus: DONE\n'
+EOF
+# sent: a call that carries the prompt logs itself, and "unannounced" when the
+# line naming the provider has not been printed yet
+cat > "$_S32/sent" <<'EOF'
+echo "$1" >> "$HOME/s32/runs"
+grep -qs '^peer_review: this review and the code it reads go to' "$HOME"/*.err || echo unannounced >> "$HOME/s32/runs"
+EOF
+for _T in codex claude agy opencode; do sed -i.bak "s#^echo $_T >> .*#sh '$_S32/sent' $_T#" "$_S32/bin/$_T"; done
+# installed, with no ACP route: no case may call one
+for _T in kimi cursor-agent devin grok; do printf '#!/bin/sh\necho "%s" >> "$HOME/s32/runs"\nexit 1\n' "$_T" > "$_S32/bin/$_T"; done
+sed -i.bak "s#^echo \"acpx .*#sh '$_S32/sent' \"acpx \$\$\"#" "$_S32/nm/.bin/acpx"
+rm -f "$_S32"/bin/*.bak "$_S32"/nm/.bin/*.bak
+cp "$_S32/nm/.bin/acpx" "$_S32/nm0/.bin/acpx"
+chmod +x "$_S32"/bin/* "$_S32"/nm/.bin/acpx "$_S32"/nm0/.bin/acpx
+# what OpenCode's rules allow, from the environment it got
+cat > "$_S32/rules.py" <<'EOF'
+import json, os, sys
+env = dict(l.split("=", 1) for l in open(sys.argv[1]).read().split("\n") if "=" in l)
+p = json.loads(env["OPENCODE_PERMISSION"])
+out, root = p["external_directory"], os.getcwd()
+want = {x + y for x in (root, os.path.realpath(root)) for y in ("", "/*")}
+ssh = [v for k, v in p["read"].items() if k.endswith("/.ssh/*")]
+c = json.loads(env["OPENCODE_CONFIG_CONTENT"])
+own = c["default_agent"] == "triforge-review" and c["agent"]["triforge-review"] == {"mode": "primary", "permission": p}
+print(env["OPENCODE_DISABLE_PROJECT_CONFIG"], p["*"], p["glob"], p.get("edit", "-"), p.get("bash", "-"), p["read"]["*.env"], ssh[:1] == ["deny"], out["*"], {k for k, v in out.items() if v == "allow"} == want, own, sep=":")
+EOF
+
+# One turn as an adapter streams it. mk <file> <answer> [<stop>] [<models>]
+# [<cut>]: <models> is "name:tokens,..." for the result's _meta; <cut> leaves the
+# stream after the session opened (open), after the prompt (sent), or with a
+# broken last line (broken). config: a refused session option instead of a prompt.
+# <stop> error=<text> is an error for the prompt, and <cut> other one for another
+# request beside it. hole breaks a line of the answer, unseen the prompt's own line;
+# noid sends the answer without a message id
+cat > "$_S32/mk.py" <<'EOF'
+import json, sys
+path, answer, stop, models, cut = (sys.argv[1:] + ["", "", ""])[:5]
+out = []
+def say(**k): out.append(json.dumps(dict(jsonrpc="2.0", **k)))
+say(id=0, method="initialize", params={"protocolVersion": 1})
+say(id=0, result={"protocolVersion": 1, "agentInfo": {"name": "stub"}})
+say(id=1, method="session/new", params={"cwd": "/w", "mcpServers": []})
+options = [{"id": "model", "currentValue": "gemini-4-neon", "options": []}] if models == "option" else []
+say(id=1, result={"sessionId": "s", "configOptions": options})
+if cut == "config":
+    say(id=2, method="session/set_config_option", params={"sessionId": "s", "configId": "mode", "value": "plan"})
+    say(id=2, error={"code": -32602, "message": "unknown mode"})
+elif cut != "open":
+    say(id=3, method="session/prompt", params={"sessionId": "s", "prompt": [{"type": "text", "text": "SENT"}]})
+    if cut == "other": say(id=7, error={"code": -32000, "message": "HTTP 503: overloaded"})
+    if stop.startswith("error="):
+        say(id=3, error={"code": -32603, "message": stop[6:]})
+    elif stop == "overloaded":
+        say(id=3, error={"code": -32603, "message": "API Error 529 Overloaded", "data": {"errorKind": "overloaded"}})
+    else:
+        def chunk(mid, text): say(method="session/update", params={"sessionId": "s", "update": {"sessionUpdate": "agent_message_chunk", "messageId": mid, "content": {"type": "text", "text": text}}})
+        if answer: chunk("m1", "I will read the files first.")
+        # a read that acpx approved and a command that it refused; id 1 is also one of the client's own requests
+        options = [{"optionId": "a", "kind": "allow_once"}, {"optionId": "r", "kind": "reject_once"}]
+        for rid, kind, title, chosen in ((1, "read", "Read a.py", "a"), (9, "execute", "touch x", "r")):
+            say(id=rid, method="session/request_permission", params={"sessionId": "s", "toolCall": {"toolCallId": "t", "kind": kind, "title": title}, "options": options})
+            say(id=rid, result={"outcome": {"outcome": "selected", "optionId": chosen}})
+        half = len(answer) // 2
+        if answer:
+            chunk(None if cut == "noid" else "m2", answer[:half]); chunk(None if cut == "noid" else "m2", answer[half:])
+            if cut == "hole": out[-1] = out[-1][:-9]
+        if cut != "sent":
+            result = {"stopReason": stop or "end_turn"}
+            if models and models != "option":
+                result["_meta"] = {"quota": {"model_usage": [{"model": m.split(":")[0], "token_count": {"totalTokens": int(m.split(":")[1])}} for m in models.split(",")]}}
+            say(id=3, result=result)
+if cut == "unseen": out = [l[:-9] if '"session/prompt"' in l else l for l in out]
+text = "\n".join(out) + "\n"
+if cut == "broken":
+    text = "\n".join(out[:4]) + '\n{"jsonrpc":"2.0","id":3,"meth'
+open(path, "w").write(text)
+EOF
+
+# What every case loads: the library and the words the cases are written in
+cat > "$_S32/case.sh" <<'EOF'
+D="$HOME/s32"
+: > "$D/runs"
+. "$S32_ROOT/scripts/invoke-external.sh" >/dev/null 2>&1 || { echo "load-failed"; exit 0; }
+V='{"findings":[],"summary":"S32-VERDICT","review_scope":"package","coverage":"complete"}'
+mk() { python3 "$S32/mk.py" "$@"; }
+n() { grep -c "^$1" "$D/runs" 2>/dev/null || true; }
+# rev <label> <role> <agent> [<seconds>]: one review through dispatch_role and
+# one line with everything that came of it
+rev() {
+  O="$HOME/$1.out" R=0
+  dispatch_role "$2" "$3" "PROMPT-S32" "$O" "${4:-60}" > /dev/null 2> "$HOME/$1.err" || R=$?
+  sum "$1"
+}
+sum() {
+  echo "${1}:rc=${R}:class=${INVOKE_FAILURE_CLASS:-}:npx=$(n npx):acpx=$(n acpx):direct=$(grep -cE '^(codex|claude|agy|opencode)$' "$D/runs" || true):unannounced=$(n unannounced):status=$(cat "$O.status" 2>/dev/null || true):transport=$(cat "$O.transport" 2>/dev/null || true)"
+}
+# the next review of a case starts with no calls logged and nothing prepared
+fresh() { find "$D" -mindepth 1 -maxdepth 1 ! -name nm ! -name stream -exec rm -rf {} +; : > "$D/runs"; _PEER_PREPARED="" _PEER_UNFETCHED=""; }
+# the notice before anything goes out, as the run printed it
+note() { echo "$1-note:$(grep -c "^peer_review: this review and the code it reads go to" "$HOME/$1.err" || true):$(grep "^peer_review: this review" "$HOME/$1.err" | head -1)"; }
+# the words of the last npx call, on one line, the changing parts named
+words() {
+  F=$(ls -t "$D"/npx.*.argv | head -1)
+  RUN=$(dirname "$(cat "${F%.argv}.cwd")")
+  sed "s#$RUN#RUN#g; s#$S32_LIB#LIB#g; s#$S32/bin#BIN#g" "$F" | sed '/^--timeout$/{n;s/.*/T/;}' | paste -sd' ' -
+}
+EOF
+_S32_SHELLS=/bin/bash
+if [ -x /bin/zsh ]; then _S32_SHELLS="/bin/bash /bin/zsh"; fi
+_S32_FAIL=""
+_S32_JOBS=0
+# _s32_go <case> <roster, %b escapes> <script> [VAR=value...]: start the case
+# under both shells in the background, twelve runs at a time, each with a clean
+# environment and its own HOME, project and temporary folder
+_s32_go() {
+  local C=$1 RO=$2 SC=$3 SH H F
+  shift 3
+  for SH in $_S32_SHELLS; do
+    H="$_S32/$C-${SH##*/}" F=""
+    if [ "${SH##*/}" = zsh ]; then F=-f; fi
+    mkdir -p "$H/s32" "$H/tmp"
+    echo "${_S32_NM:-$_S32/nm}" > "$H/s32/nm"
+    _self_repo "$H/proj" "$H" sprint/s32 "$RO" || true
+    ( cd "$H/proj" && exec env -i HOME="$H" TMPDIR="$H/tmp" PATH="$_S32/bin:$PATH" GIT_CONFIG_NOSYSTEM=1 TRIFORGE_LEASE_ROOT="$H/leases" \
+        TRIFORGE_TEST_LEAD=claude TRIFORGE_TEST_BUILDER="$TRIFORGE_TEST_BUILDER" S32="$_S32" S32_ROOT="${_S32_TREE:-$REPO_ROOT}" S32_LIB="$_S32_LIB" S32_SC="$SC" "$@" \
+        "$SH" $F -c '. "$S32/case.sh"; eval "$S32_SC"' ) < /dev/null > "$H/res" 2>&1 &
+    _S32_JOBS=$((_S32_JOBS + 1))
+    if [ "$_S32_JOBS" -ge 12 ]; then wait; _S32_JOBS=0; fi
+  done
+}
+# _s32_has <case> <line>...: both shells printed each line, word for word
+_s32_has() {
+  local C=$1 SH P
+  shift
+  for SH in $_S32_SHELLS; do
+    for P in "$@"; do
+      grep -qxF -- "$P" "$_S32/$C-${SH##*/}/res" 2>/dev/null || _S32_FAIL="$_S32_FAIL $C-${SH##*/}(no:$P)"
+    done
+  done
+}
+
+# the four routes. The secrets set here belong to other CLIs, or would bill
+# something else than the user's own plan
+_S32_ENVS="npm_config_min_release_age=7 npm_config_before=2026-12-01 npm_config_package=parent NPM_CONFIG_PACKAGE=parent NPM_CONFIG_CALL=parent NPM_CONFIG_WORKSPACE=parent NPM_CONFIG_WORKSPACES=parent ANTHROPIC_API_KEY=s32-other AWS_SECRET_ACCESS_KEY=s32-other"
+_S32_ANTH='[lead]\ncli = "codex"\n\n[roles.reviewer]\ncli = "claude"\nmodel = "opus"\neffort = "high"\n'
+# shellcheck disable=SC2086
+_s32_go codex '' '
+  mkdir "$HOME/ch"; printf "[model_providers.x]\nname = \"X\" # env_key = \"S32_KEY_D\"\n\"env_key\" = \"S32_KEY\"\n[model_providers.y]\n  env_key = \047S32_KEY_B\047 # ours\nenv_http_headers = { X-Seat = \"S32_SEAT\" }\n# env_key = \"S32_KEY_D\"\n[model_providers]\nz = { name = \"z\", env_key = \"S32_KEY_C\" }\n" > "$HOME/ch/config.toml"; export CODEX_HOME="$HOME/ch" S32_KEY=k S32_KEY_B=k S32_KEY_C=k S32_SEAT=k S32_KEY_D=s32-other HTTPS_PROXY=http://p NODE_EXTRA_CA_CERTS=/c DBUS_SESSION_BUS_ADDRESS=b
+  mk "$D/stream" "$V" end_turn "gpt-6.3-astra:900"
+  rev r reviewer logic_reviewer; note r; echo "words: $(words)"
+  echo "last:$(cmp -s "$O" "$O.last" && echo same):verdict=$(grep -c S32-VERDICT "$O.verdict.json"):denied=$(cat "$O.denied")"
+  echo "header: $(peer_header "$O")"
+  E="$D/acpx.1.env" W="$D/run.1/codex-review" P="$D/run.1/prompt.md"
+  echo "home:$(grep -cF "$HOME/ch" "$W"):keys=$(grep -cF "shell_environment_policy.exclude=[\"CODEX_API_KEY\",\"S32_KEY\",\"S32_KEY_B\",\"S32_SEAT\",\"S32_KEY_C\"]" "$W"):net=$(grep -cE "^(HTTPS_PROXY|NODE_EXTRA_CA_CERTS|DBUS_SESSION_BUS_ADDRESS|CODEX_HOME|S32_SEAT|S32_KEY(_[BC])?)=" "$E")"
+  echo "env:path=$(grep -c "^CODEX_PATH=.*/codex-review$" "$E"):age=$(grep -cE "^npm_config_(min_release_age=7|before=2026-12-01)$" "$E"):parent=$(cat "$E" "$D"/npx.*.env | grep -c "=parent$" || true):other=$(grep -c s32-other "$E" || true):offline=$(grep -c "^npm_config_prefer_offline=true$" "$E")"
+  echo "launcher:never=$(grep -cF "approval_policy=\"never\"" "$W"):profile=$(grep -cF "permissions.triforge_persona" "$W"):ssh=$(grep -cF "/.ssh" "$W"):plugins=$(grep -c -- "--disable plugins$" "$W")"
+  echo "prompt:project=$(grep -cF "The project under review is the folder $(pwd -P)." "$P"):task=$(grep -cx PROMPT-S32 "$P"):json=$(grep -c "one JSON object and nothing else" "$P"):report=$(grep -c "^## Output" "$P" || true):where=$(cat "$(ls -t "$D"/npx.*.cwd | head -1)" | sed "s#.*/triforge-peer\.......#RUN#"):own=$(cat "$D/run.1/work/package.json"):git=$([ -d "$D/run.1/work/.git" ] && echo yes):left=$(ls "$TMPDIR" | grep -c "^triforge-peer\.......$" || true)"
+' $_S32_ENVS
+# shellcheck disable=SC2086
+_s32_go claude "$_S32_ANTH" '
+  mk "$D/stream" "Coverage: complete" end_turn "claude-haiku-5-5:900,claude-opus-5-6:400"
+  rev r reviewer logic_reviewer; note r; echo "words: $(words)"; echo "header: $(peer_header "$O")"
+  E="$D/acpx.1.env" W="$D/run.1/claude-review"
+  echo "env:path=$(grep -c "^CLAUDE_CODE_EXECUTABLE=.*/claude-review$" "$E"):other=$(grep -c "s32-other" "$E" || true)"
+  args() { "$W" "$@" > /dev/null 2>&1; grep -v "^{" "$D/claude.argv" | paste -sd" " -; }
+  echo "session: $(args --print --tools=default --verbose)"; echo "two words: $(args --tools Bash Edit --model opus)"; echo "sign-in: $(args auth status --json)"
+  echo "launcher:attach=$(grep -c "^CLAUDE_CODE_DISABLE_ATTACHMENTS=1 exec " "$W"):deny=$(python3 -c "
+import json, sys
+d = json.load(open(sys.argv[1]))[\"permissions\"][\"deny\"]
+print(\",\".join(d[:7]), \"Read(~/.ssh/**)\" in d, sep=\":\")" "$D/run.1/rules.json")"
+  echo "answer:$(cat "$O")"
+' TRIFORGE_TEST_LEAD=codex AWS_SECRET_ACCESS_KEY=s32-other OPENAI_API_KEY=s32-other
+# shellcheck disable=SC2086
+_s32_go agy '' '
+  mkdir -p "$HOME/.gemini/antigravity-cli"; echo S32-SIGNIN > "$HOME/.gemini/antigravity-cli/antigravity-oauth-token"
+  mk "$D/stream" "Coverage: complete" end_turn option
+  rev r analyst architecture-reviewer; note r; echo "words: $(words)"; echo "header: $(peer_header "$O")"
+  E="$D/acpx.1.env" G="$D/run.1/gemini-home"
+  echo "env:home=$(grep -c "^GEMINI_HOME=.*/gemini-home$" "$E"):other=$(grep -c "s32-other" "$E" || true)"
+  echo "home:signin=$([ -L "$G/antigravity-cli/antigravity-oauth-token" ] && echo link):agent=$(grep -cx "tools: \[view_file, list_dir, find_by_name, grep_search\]" "$G/config/plugins/triforge-review/agents/triforge-review.md"):launcher=$(tr "\047" @ < "$D/run.1/agy-review" | grep -c "^exec @$S32/bin/agy@ acp --gemini-dir @.*/gemini-home@ --agent triforge-review "):files=$(paste -sd, "$D/run.1/files.txt"):$(python3 -c "
+import json, sys
+d = json.load(open(sys.argv[1]))[\"permissions\"][\"deny\"]
+print(all(r in d for r in (\"write_file(*)\", \"command(*)\", \"read_url(*)\")), any(r.endswith(\"/.ssh)\") for r in d), any(r.endswith(\"/gemini-home)\") for r in d), sep=\":\")" "$G/antigravity-cli/settings.json")"
+  "$D/run.1/agy-review" --uid=5 --x "a b" > /dev/null; echo "agy-args:$(sed "s#^/.*/gemini-home\$#HOME#" "$D/agy.argv" | paste -sd"|" -)"
+  # a GEMINI_HOME without a sign-in, which agy itself may not look at, and one with its own
+  sed "/^SELF=/,\$d; s#^_TRIFORGE_SCRIPTS_DIR=.*#_TRIFORGE_SCRIPTS_DIR=\"$S32_ROOT/scripts\"#" "$S32_LIB/acp-peer.sh" > "$HOME/functions.sh"
+  at() { mkdir "$HOME/$1"; : > "$HOME/$1/rules.json"; : > "$HOME/$1/agent.md"
+    W=$(GEMINI_HOME="$HOME/gh" /bin/bash -c ". \"\$1\"; acpx_antigravity_home \"\$2\"" x "$HOME/functions.sh" "$HOME/$1"); readlink "$W/antigravity-cli/antigravity-oauth-token" | sed "s#$HOME/##"; }
+  mkdir -p "$HOME/gh/antigravity-cli"; echo "sign-in:$(at g1)"; echo x > "$HOME/gh/antigravity-cli/antigravity-oauth-token"; echo "sign-in-own:$(at g2)"
+' GEMINI_API_KEY=s32-other GOOGLE_CLOUD_PROJECT=s32-other $_S32_ENVS
+_s32_go opencode '' '
+  mk "$D/stream" "Status: DONE"
+  rop() { O="$HOME/$1.out" R=0; shift; peer_review opencode reviewer reviewer PROMPT-S32 "$O" 60 "$@" > /dev/null 2> "$HOME/r.err" || R=$?; }
+  rop r openrouter/z-ai/glm-5.4; sum r; note r; echo "words: $(words)"; echo "header: $(peer_header "$O")"
+  echo "rules:$(python3 "$S32/rules.py" "$D/acpx.1.env")"
+  fresh; rop e openrouter/z-ai/glm-5.4 high 1; sum e
+  fresh; echo 2.6.7 > "$D/opencode"; rop v openrouter/z-ai/glm-5.4; echo "v2:npx=$(n npx):$(cat "$O.transport")"
+' OPENROUTER_API_KEY=s32
+
+# what is not ready
+_s32_go oldnode '' 'echo 20.18.0 > "$D/node"; rev r reviewer logic_reviewer; note r; echo "header: $(peer_header "$O")"; echo "answer:$(grep -c DIRECT-ANSWER "$O")"'
+_s32_go none '[peers]\nfallback = "none"\n' 'echo 20.18.0 > "$D/node"; rev r reviewer logic_reviewer; note r; cat "$O"'
+_s32_go chosen '[peers]\ntransport = "direct"\n' 'rev r reviewer logic_reviewer; note r; echo "header: $(peer_header "$O")"'
+_S32_NM="$_S32/nm0" _s32_go noadapter '' 'rev r reviewer logic_reviewer'
+_s32_go same '[lead]\ncli = "codex"\n' 'rev r reviewer logic_reviewer; echo "header: $(peer_header "$O")"' TRIFORGE_TEST_LEAD=codex
+
+# an acpx config file: the user's own (u) and one in the reviewed project (p)
+_s32_go config '' '
+  mk "$D/stream" "$V"; mkdir -p "$HOME/.acpx"
+  for F in "$HOME/.acpx/config.json" "$PWD/.acpxrc.json"; do
+    case "$F" in */config.json) L=u ;; *) L=p ;; esac
+    for K in agent:"{\"agents\":{\"codex\":{\"command\":\"x\"}}}" spelled:"{\"agents\":{\" CodeX \":{\"command\":\"x\"}}}" auth:"{\"auth\":{\"a\":\"b\"}}" mcp:"{\"mcpServers\":[{\"name\":\"x\"}]}" broken:"{"; do
+      printf "%s\n" "${K#*:}" > "$F"
+      W=$(_peer_env codex /bin/bash "$S32_LIB/acp-peer.sh" check codex "$PWD") && Q=0 || Q=$?
+      echo "$L-${K%%:*}:$Q:$(printf "%s" "$W" | grep -c "holds a setting a review over ACP does not accept")"
+    done
+    rm "$F"; mkfifo "$F"; _peer_env codex /bin/bash "$S32_LIB/acp-peer.sh" check codex "$PWD" > /dev/null & W=$!; I=0
+    while kill -0 "$W" 2>/dev/null && [ "$I" -lt 100 ]; do sleep 0.1; I=$((I + 1)); done; kill "$W" 2>/dev/null || true; wait "$W" && Q=0 || Q=$?; echo "$L-fifo:$Q"; rm "$F"
+    if [ "$L" = p ]; then printf "{\"agents\":{\"codex\":{}}}\n" > "$F"; rev r reviewer logic_reviewer > "$HOME/r.res"; sed "s/not run: .*/not run/" "$HOME/r.res"; echo "named=$(grep -c "\.acpxrc\.json" "$O"):header=$(peer_header "$O" | grep -c "^transport=not run: ")"; peer_prepare > "$HOME/pp" 2>&1 && Q=0 || Q=$?; echo "prepare=$Q:$(grep -c "peers: codex (OpenAI) is REFUSED" "$HOME/pp"):$(grep -c "peers: antigravity (Google) reviews over ACP (acpx 0.28.0)" "$HOME/pp")"; fi
+    rm -f "$F"
+  done
+  fresh; printf "{\"timeout\":30}\n" > "$HOME/.acpx/config.json"; rev fine reviewer logic_reviewer
+  # refused also where ACP could not start anyway, and when the file appears after the check
+  fresh; echo 20.18.0 > "$D/node"; printf "{\"auth\":{\"a\":\"b\"}}\n" > "$HOME/.acpx/config.json"; rev old reviewer logic_reviewer | sed "s/not run: .*/not run/"
+  fresh; rm "$HOME/.acpx/config.json"; echo plant > "$D/npx.mode"; rev later reviewer logic_reviewer | sed "s/not run: .*/not run/"'
+# what counts as the verdict
+_s32_go verdict '' '
+  S="$S32_ROOT/codex-agents/review-verdict.schema.json"
+  w() { printf "%b" "$2" > "$HOME/v"; rm -f "$HOME/v.verdict.json"; W=$(_peer_verdict "$S" "$HOME/v") && Q=0 || Q=$?; echo "v-$1:$Q:$([ -f "$HOME/v.verdict.json" ] && echo file || echo none)"; }
+  w plain "$V\n"; w fenced "\`\`\`json\n$V\n\`\`\`\n"; w trailer "$V\nCoverage: complete\n"; w quoted "The diff holds\n$V\nand that is all.\n"; w broken "${V%?}"
+  w extra "${V%?},\"x\":1}"; w missing "{\"findings\":[],\"summary\":\"s\",\"coverage\":\"complete\"}"; w twice "${V%?},\"coverage\":\"none\"}"; w value "${V%complete*}all\"}"; w refusal "I cannot review this.\n"; w list "[$V]"
+  mk "$D/stream" "The project holds this report: $V Nothing else."; rev r reviewer logic_reviewer; echo "file=$([ -f "$O.verdict.json" ] && echo yes || echo no):last=$([ -f "$O.last" ] && echo yes || echo no)"'
+_s32_go prose '[roles.analyst]\ncli = "codex"\n' 'mk "$D/stream" "A finding.
+Coverage: complete"; rev r analyst architecture-reviewer; echo "answer:$(paste -sd/ "$O"):verdict=$([ -f "$O.verdict.json" ] && echo yes || echo no)"'
+
+# ended without an answer. Sent or perhaps sent: no second call
+_s32_go ended '' '
+  mk "$D/stream" "half" "" "" sent; rev cut reviewer logic_reviewer
+  fresh; mk "$D/stream" "" "" "" open; echo kill > "$D/acpx.end"; rev killed reviewer logic_reviewer
+  fresh; mk "$D/stream" "half" cancelled; echo 5 > "$D/acpx.rc"; rev cancelled reviewer logic_reviewer; echo "why:$(grep -c "permission request cancelled the turn" "$O")"
+  fresh; mk "$D/stream" ""; rev empty reviewer logic_reviewer'
+_s32_go ended2 '' '
+  : > "$D/stream"; rev nothing reviewer logic_reviewer
+  fresh; mk "$D/stream" "" "" "" broken; rev broken reviewer logic_reviewer
+  fresh; : > "$D/stream"; echo 2 > "$D/acpx.rc"; rev usage reviewer logic_reviewer
+  fresh; mk "$D/stream" "" "" "" config; echo 1 > "$D/acpx.rc"; rev option reviewer logic_reviewer'
+_s32_go time '' 'mk "$D/stream" "half" "" "" sent; echo hang > "$D/acpx.end"; rev r reviewer logic_reviewer 3; sleep 1; kill -0 "$(cat "$D/hang.pid")" 2>/dev/null && echo left-running || echo gone'
+_s32_go overload '' 'mk "$D/stream.1" "" overloaded; mk "$D/stream.2" "$V"; echo 1 > "$D/acpx.rc.1"; rev r reviewer logic_reviewer'
+_s32_go overload2 '' '
+  mk "$D/stream.1" "" overloaded; mk "$D/stream.2" "" "" "" open; echo 1 > "$D/acpx.rc"; rev r reviewer logic_reviewer; echo "why:$(grep -c "the second try did not start" "$O"):tries=$(grep -c "\"session/new\"" "$O.stream")"
+  fresh; echo 1 > "$D/acpx.rc"; mk "$D/stream" "" "error=invalid input at line 429"; rev number reviewer logic_reviewer
+  fresh; echo 1 > "$D/acpx.rc"; mk "$D/stream" "" "error=bad input" "" other; rev other reviewer logic_reviewer
+  fresh; mk "$D/stream.1" "" "error=HTTP 429 for s32@example.com"; mk "$D/stream.2" "" "error=no seat for s32@example.com"; echo 1 > "$D/acpx.rc"; rev limit reviewer logic_reviewer; echo "address:$(cat "$O" "$O.acp.json" "$O.stream" "$HOME/limit.err" | grep -c s32@example || true)"'
+_s32_go damaged '' '
+  mk "$D/stream" "$V" "" "" hole; rev hole reviewer logic_reviewer
+  fresh; mk "$D/stream" "$V" "" "" unseen; rev unseen reviewer logic_reviewer
+  fresh; echo worker > "$D/acpx.end"; mk "$D/stream" "half" "" "" sent; rev cutoff reviewer logic_reviewer
+  fresh; mk "$D/stream" "$V" "" "" noid; rev noid reviewer logic_reviewer'
+_s32_go cut '' 'echo worker-term > "$D/acpx.end"; mk "$D/stream" "half" "" "" sent; rev r reviewer logic_reviewer; echo "why:$(grep -c "FAILED over ACP (interrupted)" "$O")"'
+_s32_go stale '' '
+  mk "$D/stream" "$V" end_turn "gpt-6.3-astra:1"; rev r reviewer logic_reviewer > /dev/null; echo "first:$(ls "$HOME" | grep -c "^r\.out\.\(last\|verdict.json\|acp.json\|status\|stream\)$")"
+  touch "$O.raw" "$O.envelope" "$O.retry"; fresh; mk "$D/stream" "half" "" "" sent; rev r reviewer logic_reviewer; echo "second:$(ls "$HOME" | grep "^r\.out" | sort | paste -sd, -):$(jq -r .outcome "$O.acp.json")"
+  fresh; echo 20.18.0 > "$D/node"; rev r reviewer logic_reviewer > /dev/null; echo "third:$(ls "$HOME" | grep "^r\.out" | sort | paste -sd, -)"
+  TRIFORGE_PEERS_REVIEW=off peer_review codex reviewer logic_reviewer P "$O" 60 > /dev/null 2>&1 || echo "off:$?:$(ls "$HOME" | grep -c "^r\.out" || true)"'
+cat > "$_S32/reap.sh" <<'EOF'
+# reap on a process that ignores the signal and shares its group with others; peer_alive on a host without ps
+eval "$(sed -n '/^peer_alive()/,/^}/p; /^reap()/,/^}/p' "$1")"
+( ps() { return 127; }; peer_alive "$$" && echo no-ps:alive )
+python3 -c 'import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print(1, flush=True); time.sleep(60)' > "$HOME/up" &
+P=$!
+until [ -s "$HOME/up" ]; do sleep 0.1; done
+reap "$P"; sleep 0.2
+if kill -9 "$P" 2>/dev/null; then echo reap:left-running; else echo reap:gone; fi
+EOF
+_s32_go stopped '' '
+  mk "$D/stream" "half" "" "" sent; mkdir "$TMPDIR/triforge-peer.aaaaaa" "$TMPDIR/triforge-peer.bbbbbb"; touch -t 202601010000 "$TMPDIR/triforge-peer.aaaaaa"
+  B=$(_peer_dir); echo "swept:$(ls "$TMPDIR" | grep -c "aaaaaa$" || true):kept=$(ls "$TMPDIR" | grep -c "bbbbbb$")"; rmdir "$TMPDIR/triforge-peer.bbbbbb" "$B"
+  up() { I=0; while [ ! -s "$D/hang.pid" ] && [ "$I" -lt 100 ]; do sleep 0.2; I=$((I + 1)); done; P=$(cat "$D/hang.pid"); }
+  worker() { ps -o ppid= -p "$P" | tr -d " "; }
+  # cut_off <label> <command>: only the shell that runs the command gets the signal (both: the worker too); what it started has 15 s to go
+  cut_off() {
+    N=$1; shift; ( "$@" ) > /dev/null 2>&1 & L=$!; up
+    if [ "$N" = both ]; then kill -TERM "$(worker)"; fi
+    kill -TERM "$L"; wait "$L" && Q=0 || Q=$?; I=0
+    while { kill -0 "$P" 2>/dev/null || ls "$TMPDIR" | grep -q "^triforge-peer\.......$"; } && [ "$I" -lt 75 ]; do sleep 0.2; I=$((I + 1)); done
+    echo "${N}:$Q:$(kill -0 "$P" 2>/dev/null && echo left-running || echo gone):folder=$(ls "$TMPDIR" | grep -c "^triforge-peer\.......$" || true)"
+    kill "$P" 2>/dev/null || true
+  }
+  /bin/bash "$S32/reap.sh" "$S32_LIB/acp-peer.sh" & W=$!
+  echo hang > "$D/acpx.end"; cut_off review rev r reviewer logic_reviewer 50
+  fresh; echo hang > "$D/npx.mode"; cut_off fetch rev r reviewer logic_reviewer 50; fresh; echo hang > "$D/npx.mode"; cut_off prepare peer_prepare codex
+  fresh; echo hang > "$D/npx.mode"; cut_off both rev r reviewer logic_reviewer 50
+  # the lane runs in the background of the shell that gets the signal, as at-review starts it
+  block() { exec "$SH" -c ". \"\$S32/case.sh\"; rev r reviewer logic_reviewer 50 & wait"; }
+  SH=/bin/bash; if [ -n "${ZSH_VERSION:-}" ]; then SH=/bin/zsh; fi
+  fresh; echo hang > "$D/acpx.end"; cut_off block block
+  # the worker alone gets it: nothing else is started for this review
+  fresh; echo hang > "$D/npx.mode"; ( up; kill -TERM "$(worker)" ) & rev halted reviewer logic_reviewer; fresh; echo hang > "$D/npx.mode"; ( up; kill -HUP "$(worker)" ) & peer_prepare codex 2> /dev/null && Q=0 || Q=$?; echo "halted-prepare:$Q"
+  # another fetch runs, and the review that waits for it is stopped
+  fresh; echo hang > "$D/npx.mode"; B=$(_peer_dir); _peer_fetch codex "$B" "$PWD" "$$" > /dev/null & H=$!; up
+  ( rev r reviewer logic_reviewer 50 ) > /dev/null 2>&1 & L=$!; I=0; while [ -z "$(find "$TMPDIR" -name prompt.md)" ] && [ "$I" -lt 75 ]; do sleep 0.2; I=$((I + 1)); done
+  sleep 1; kill -TERM "$L"; I=0; while [ "$(ls "$TMPDIR" | grep -c "^triforge-peer\.......$")" -gt 1 ] && [ "$I" -lt 75 ]; do sleep 0.2; I=$((I + 1)); done
+  echo "waiting:npx=$(n npx):folder=$(ls "$TMPDIR" | grep -c "^triforge-peer\.......$"):first=$(kill -0 "$P" 2>/dev/null && echo runs)"; kill "$P"; wait "$H" || true; _peer_dir_drop "$B"
+  # npm that never delivers: the fetch stops, and the direct call gives the review
+  fresh; echo hang > "$D/npx.mode"; _PEER_PREPARE_SECS=2; rev slow reviewer logic_reviewer; kill -0 "$(cat "$D/hang.pid")" 2>/dev/null && echo slow:left-running || echo slow:gone; wait "$W"'
+_s32_go stubborn '' 'echo stubborn > "$D/npx.mode"; B=$(_peer_dir) C=$(_peer_dir)
+  ( _PEER_PREPARE_SECS=2; _peer_fetch codex "$B" "$PWD" "$$" ) & sleep 1; ( _PEER_PREPARE_SECS=30; _peer_fetch antigravity "$C" "$PWD" "$$" ) & wait; echo "turns:npx=$(n npx):overlap=$(n overlap)"'
+_s32_go npm '' '
+  E=""; echo etarget-once > "$D/npx.mode"; mk "$D/stream" "$V"; rev once reviewer logic_reviewer
+  for F in $(sed -n "s/^npx //p" "$D/runs"); do E="$E $(grep -c "^npm_config_prefer_online=true$" "$D/npx.$F.env" || true)/$(grep -c "^npm_config_min_release_age=7$" "$D/npx.$F.env" || true)"; done; echo "refresh:$E"
+  fresh; echo etarget > "$D/npx.mode"; rev never reviewer logic_reviewer
+  fresh; echo none > "$D/npx.mode"; rev nothing reviewer logic_reviewer' npm_config_min_release_age=7
+
+# the model that answered
+_s32_go served "$_S32_ANTH" '
+  for M in claude-opus-5-6:10,claude-haiku-5-5:900 claude-sonnet-5-6:5 ""; do
+    fresh; mk "$D/stream" "Coverage: complete" end_turn "$M"; rev r reviewer logic_reviewer > /dev/null; echo "served:$(peer_header "$O" | sed "s/.*model requested/model requested/; s/; denied.*//")"
+  done' TRIFORGE_TEST_LEAD=codex
+
+# two lanes at once: without a preparation they fetch in turn; after one, not at all
+_s32_go lanes '' '
+  mk "$D/stream" "$V"; echo slow > "$D/npx.mode"
+  two() { ( rev a reviewer logic_reviewer ) > "$HOME/a.res" & ( rev b analyst architecture-reviewer ) > "$HOME/b.res" & wait; }
+  _peer_fetch_only() { D1=$(_peer_dir) && _peer_fetch "$1" "$D1" "$PWD"; }
+  ( _peer_fetch_only codex ) & ( _peer_fetch_only antigravity ) & wait; echo "turns:npx=$(n npx):overlap=$(n overlap)"
+  fresh; rm -f "$D/npx.mode"; two; echo "unprepared:npx=$(n npx):acpx=$(n acpx)"
+  fresh; peer_prepare > "$HOME/pp"; P=$(n npx); two; echo "prepared:fetch=$P:npx=$(n npx):acpx=$(n acpx)"; cat "$HOME/pp"'
+_s32_go unfetched '' '
+  echo etarget > "$D/npx.mode"; peer_prepare > "$HOME/pp"; P=$(n npx); rev a reviewer logic_reviewer; echo "remembered:$(grep -c "codex.*ACP is not ready: npm could not resolve" "$HOME/pp"):again=$(( $(n npx) - P ))"
+  fresh; echo late > "$D/npx.mode"; rev late reviewer logic_reviewer > /dev/null; L=$(cat "$D/limit"); [ "${L%s}" -ge 55 ] && echo "whole-time:yes" || echo "whole-time:$L"
+  fresh; rm -f "$D/npx.mode"; peer_prepare > /dev/null; echo "clean:${_PEER_UNFETCHED:-none}"; peer_status | grep codex'
+_s32_go core '[roles.reviewer]\ncli = "opencode"\neffort = "high"\n\n[members.opencode]\nenabled = true\n' '
+  mk "$D/stream" "Status: DONE"; rev effort reviewer reviewer
+  echo 20.18.0 > "$D/node"; TRIFORGE_PEERS_FALLBACK=none peer_prepare > /dev/null 2>&1 && Q=0 || Q=$?; echo "core:$Q"
+  printf "[roles.reviewer]\ncli = \"opencode\"\n\n[members.opencode]\nenabled = true\n" > ops/roster.toml; rm "$D/node"
+  mkdir -p .opencode/agents; echo S32-OUTSIDE > "$HOME/outside.md"; ln -s "$HOME/outside.md" .opencode/agents/reviewer.md
+  fresh; mk "$D/stream" "Status: DONE"; rev plain reviewer reviewer; echo "brief:$(grep -c S32-OUTSIDE "$D/run.1/prompt.md" || true)"'
+_s32_go oldcli '' '
+  : > "$D/oldcli"; rev codex reviewer logic_reviewer; echo "named:$(grep -c "codex, by its direct call; requested model gpt-6.3-astra, effort medium)" "$HOME/codex.err")"; rm -f "$D/runs"; : > "$D/runs"; rev agy analyst architecture-reviewer'
+_s32_go oldcli2 "$_S32_ANTH" ': > "$D/oldcli"; rev claude reviewer logic_reviewer' TRIFORGE_TEST_LEAD=codex
+_s32_go agents '' '
+  A=.codex/triforge-agents.toml; mkdir .codex; echo "{\"note\":\"S32-OUTSIDE\"}" > "$HOME/outside.json"; mk "$D/stream" "A finding.
+Coverage: complete"
+  printf "[agents.logic_reviewer]\noutput_schema = \"%s\"\n" "$(python3 -c "import os, sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))" "$HOME/outside.json" "$S32_ROOT/codex-agents")" > "$A"
+  rev schema reviewer logic_reviewer; echo "outside:$(grep -c S32-OUTSIDE "$D/run.1/prompt.md" || true)"
+  fresh; echo 20.18.0 > "$D/node"; rev direct reviewer logic_reviewer | cut -d: -f1-6; echo "argv:schema=$(grep -c "^--output-schema" "$D/direct.argv" || true):sandbox=$(grep -A1 "^-s$" "$D/direct.argv" | tail -1)"
+  fresh; rm -f "$D/node"; echo "[agents" > "$A"; rev broken reviewer logic_reviewer | sed "s/not run: .*/not run/"; peer_prepare codex > /dev/null 2>&1 && Q=0 || Q=$?; echo "prepare:$Q"'
+_s32_go header '' '
+  echo "to:$(_peer_recipient opencode ""):$(_peer_recipient opencode openrouter/z-ai/glm-5.4):$(_peer_recipient opencode mistral/large):$(_peer_recipient cursor gpt-6.3):$(_peer_recipient codex gpt-6)"
+  O="$HOME/h"; echo acp > "$O.transport"; echo "execute: echo ---> x" > "$O.denied"
+  for M in "claude-opus-5-6[1m]" claude-opus-5-6 claude-sonnet-5-6; do jq -n --arg m "$M" "{model_requested: \"opus[1m]\", model_served: \$m}" > "$O.acp.json"; peer_header "$O" | sed "s/.*model served/served/; s/; effort=default//"; done'
+_s32_go prepare '' '
+  echo 20.18.0 > "$D/node"; peer_prepare && Q=0 || Q=$?; echo "rc=$Q"
+  TRIFORGE_PEERS_FALLBACK=none peer_prepare 2>&1 && Q=0 || Q=$?; echo "none:rc=$Q:npx=$(n npx)"
+  TRIFORGE_PEERS_TRANSPORT=direct peer_prepare codex kimi claude; TRIFORGE_PEERS_REVIEW=off peer_prepare; peer_status'
+cat > "$_S32/would.py" <<'EOF'
+# What OpenCode would answer with these rules: the last one that matches the path as seen from the folder it runs in
+import json, os, re, sys
+rules, work, root = json.load(open(sys.argv[1])), sys.argv[2], sys.argv[3]
+for f in sys.argv[4:]:
+    path, said = os.path.relpath(root + "/" + f, work), "none"
+    for pattern, action in rules["read"].items():
+        if re.fullmatch(re.escape(pattern).replace(r"\*", ".*").replace(r"\?", "."), path, re.S):
+            said = action
+    print("oc:" + f + "=" + said)
+EOF
+cat > "$_S32/own.sh" <<'EOF'
+P=$(pwd -P)
+mkdir -p .claude "$HOME/.config/opencode" "$HOME/.gemini/antigravity-cli/cache" "$HOME/.gemini/config/projects" "$HOME/w"
+W=$(cd "$HOME/w" && pwd -P)
+echo "none:$(_peer_own_rules claude "$P"):$(_peer_own_rules antigravity "$P"):$(_peer_own_rules opencode "$P")"
+mkdir "$W/o0"; _peer_rules opencode "$W/o0" "$P"; python3 "$S32/would.py" "$W/o0/rules.json" "$W/o0/work" "$P" .env .env.example "../.ssh/id" | sed 's/^oc/oc0/'
+cat > .claude/settings.json <<'OWN'
+{ // "the team"
+  "permissions": {"allow": ["Read(./x)"], "deny": ["Read(./a.txt)", "Read(b.txt)", "Read(/c/**)", "Read(//d)", "Read(~/e)", "Bash(x *)",], "ask": ["Read(f/**)", "Read(./g/)", "Read(h/i.txt)", "Read(./j/*)"]}}
+OWN
+printf '{"permissions":{"deny":["Read(./local.txt)"]}}' > .claude/settings.local.json
+printf '{"permissions":{"deny":["read_file(/a)","read_file(b.txt)"],"ask":["read_file(./c/)"]}}' > "$HOME/.gemini/antigravity-cli/settings.json"
+printf 'mine' > "$HOME/.gemini/antigravity-cli/cache/default_project_id.txt"
+printf '{"id":"mine","permissionGrants":{"deny":["read_file(d.txt)"]}}' > "$HOME/.gemini/config/projects/1.json"
+printf '{"id":"this","folder":"file://%s","permissionGrants":{"g":{"ask":["read_file(e.txt)"]}}}' "$P" > "$HOME/.gemini/config/projects/2.json"
+printf '{"id":"other","folder":"file:///elsewhere","permissionGrants":{"deny":["read_file(no.txt)"]}}' > "$HOME/.gemini/config/projects/3.json"
+printf '{"permission":{"read":{"*":"allow","user/*":"deny"},"grep":"ask"}}' > "$HOME/.config/opencode/opencode.json"
+for C in claude antigravity opencode; do
+  _PEER_MODEL="" _PEER_EFFORT=""
+  mkdir "$W/$C"; _peer_rules "$C" "$W/$C" "$P" || echo "rules-$C:$?"
+  jq -r '(.permissions.deny // [])[]' "$W/$C/rules.json" | grep -F "$P" | sed "s#$P#P#" | sed "s#^#$C:#" || true
+done
+jq -r '.permissions.deny | "claude:as-is=\(index("Read(//d)") != null)\(index("Read(~/e)") != null):command=\(index("Bash(x *)") != null)"' "$W/claude/rules.json"
+python3 "$S32/would.py" "$W/opencode/rules.json" "$W/opencode/work" "$P" open.py user/a .env .env.example
+# closed but for src, in a project's own file
+printf '{"permission":{"read":{"*":"deny","src/*":"allow","src/key/*":"ask"}}} // end' > opencode.jsonc
+mkdir "$W/o2"; _peer_rules opencode "$W/o2" "$P"
+python3 "$S32/would.py" "$W/o2/rules.json" "$W/o2/work" "$P" other.py src/b src/key/c | sed 's/^oc/oc2/'
+jq -r '"oc2:grep=\(.grep):last=\(.read | to_entries | last | .value)"' "$W/o2/rules.json"
+# the record: a call a rule made fail, and no address of the account
+python3 - "$D/stream" "$P" <<'OWN'
+import json, sys
+n = lambda **k: json.dumps(dict(jsonrpc="2.0", **k))
+up = lambda **k: n(method="session/update", params={"sessionId": "s", "update": dict(toolCallId="t7", **k)})
+L = open(sys.argv[1]).read().split("\n")
+i = next(k for k, l in enumerate(L) if "session/prompt" in l) + 1
+L[i:i] = [n(method="auth/status_update", params={"accounts": [{"email": "s32@example.com"}]}), up(sessionUpdate="tool_call", kind="read", title="Read File", status="pending"),
+          up(sessionUpdate="tool_call_update", title="Read " + sys.argv[2] + "/a.txt"),
+          up(sessionUpdate="tool_call_update", status="failed", content=[{"type": "content", "content": {"type": "text", "text": "File is in a directory that is denied by your permission settings."}}]),
+          up(sessionUpdate="tool_call_update", status="failed", kind="read", title="read", locations=[{"path": sys.argv[2] + "/b.txt"}], content=[{"type": "content", "content": {"type": "text", "text": "a rule which prevents you from using this"}}]).replace('"t7"', '"t8"')]
+open(sys.argv[1], "w").write("\n".join(L))
+OWN
+rev r reviewer logic_reviewer; echo "denied:$(paste -sd, - < "$O.denied"):address=$(grep -c s32@example "$O.stream" || true):masked=$(grep -c "<account>" "$O.stream")"
+# a file nobody can read: refused, before a word is sent, also where ACP could not start
+echo '{"permissions": nope' > .claude/settings.local.json
+fresh; echo 20.18.0 > "$D/node"; rev badold reviewer logic_reviewer | sed 's/not run: .*/not run/'; rm "$D/node"
+fresh; rev bad reviewer logic_reviewer | sed 's/not run: .*/not run/'; echo "said=$(grep -c 'settings.local.json are not valid JSON' "$HOME/bad.out")"
+peer_prepare claude > "$HOME/pp" 2>&1 && Q=0 || Q=$?; echo "prepare=$Q:$(grep -c 'claude (Anthropic) is REFUSED' "$HOME/pp")"
+rm .claude/settings.local.json; mkfifo .claude/settings.local.json
+fresh; rev fifo reviewer logic_reviewer | sed 's/not run: .*/not run/'
+# a rule for every path closes the tool, not the project folder alone
+rm .claude/settings.local.json; printf '{"permissions":{"deny":["Read()","Edit*"],"ask":["Gr*","Glob(*)","Glob(src/**)"]}}' > .claude/settings.json; echo "whole:$(_peer_own_rules claude "$P")"
+EOF
+_s32_go own "$_S32_ANTH" 'mk "$D/stream" "Two findings." end_turn "claude-opus-5-6:1"; . "$S32/own.sh"' TRIFORGE_TEST_LEAD=codex
+_s32_go roster '' '
+  for K in "reviews = \"on\"" "review = \"maybe\"" "transport = \"http\""; do
+    printf "[peers]\n%s\n" "$K" > ops/roster.toml; rev r reviewer logic_reviewer | cut -d: -f1-5; done
+  : > ops/roster.toml; W=$(TRIFORGE_PEERS_REVIEW=maybe peer_settings 2>&1) && Q=0 || Q=$?; echo "variable:$Q"'
+# at-review's dispatch block, as written, with no specialist. The second run has a
+# core reviewer that is refused: no lane starts and nothing is archived
+awk '/^```bash$/ { n++; if (n == 1) { f = 1; next } } /^```$/ { f = 0 } f' "${REPO_ROOT}/skills/at-review/references/dispatch.md" | grep -v '^_spec ' > "$_S32/blocks/core.sh" || true
+_s32_go block '' '
+  mk "$D/stream" "$V" end_turn option; mkdir -p -m 700 "$HOME/pkg"; echo PACKAGE > "$HOME/pkg/package.md"; printf "M\tREADME.md\n" > "$HOME/pkg/inventory.txt"
+  SH=/bin/bash; if [ -n "${ZSH_VERSION:-}" ]; then SH=/bin/zsh; fi
+  export SKILL_DIR="$S32_ROOT/skills/at-review" CLAUDE_PLUGIN_ROOT="$S32_ROOT" REVIEW_PKG="$HOME/pkg"
+  "$SH" "$S32/blocks/core.sh" > "$HOME/b1.err" 2>&1 && Q=0 || Q=$?
+  echo "block:rc=${Q}:npx=$(n npx):acpx=$(n acpx):lines=$(grep -c "^peers: .* reviews over ACP (" "$HOME/b1.err"):notes=$(grep -c "^peer_review: this review" "$HOME/b1.err")"
+  head -1 ops/REVIEW_CODEX.md; head -1 ops/REVIEW_ANTIGRAVITY.md; tail -1 ops/REVIEW_CODEX.md
+  fresh; printf "{\"agents\":{\"codex\":{}}}\n" > .acpxrc.json; "$SH" "$S32/blocks/core.sh" > "$HOME/b2.err" 2>&1 && Q=0 || Q=$?
+  echo "refused:rc=${Q}:acpx=$(n acpx):direct=$(grep -cE "^(codex|agy)$" "$D/runs" || true):said=$(grep -c "^review: a core reviewer cannot run (rc 69" "$HOME/b2.err"):kept=$(ls ops | grep -c "^REVIEW_")"'
+
+# the block again, for one lane of a round that ran. only: a broken rules file has the analyst refused, and the reviewer
+# runs all the same; named itself, the analyst stops the round, and so does a role that no CLI can hold. off: with a
+# Codex lead and these reviews off, Codex reviews in place of OpenCode, and its answer needs no Status line. kept:
+# OpenCode's answer without that line stays out of the review files, also in the round after these reviews went off
+cat > "$_S32/only.sh" <<'EOF'
+SH=/bin/bash; if [ -n "${ZSH_VERSION:-}" ]; then SH=/bin/zsh; fi
+mkdir -m 700 "$HOME/pkg" "$HOME/rr"; echo PACKAGE > "$HOME/pkg/package.md"; printf 'M\tREADME.md\n' > "$HOME/pkg/inventory.txt"
+printf '%s\n' ops/REVIEW_ANTIGRAVITY.md ops/REVIEW_CODEX.md ops/REVIEW_OTHER.md > "$HOME/rr/lanes"; : > "$HOME/rr/specialists"
+export SKILL_DIR="$S32_ROOT/skills/at-review" CLAUDE_PLUGIN_ROOT="$S32_ROOT" REVIEW_PKG="$HOME/pkg" REVIEW_RUN="$HOME/rr"
+only() {
+  rm -f ops/REVIEW_CODEX.md ops/REVIEW_ANTIGRAVITY.md
+  REVIEW_ONLY=$1 "$SH" "$S32/blocks/core.sh" > "$HOME/b.$1" 2>&1 && Q=0 || Q=$?
+  echo "${1}:rc=${Q}:acpx=$(n acpx):direct=$(grep -cE '^(codex|agy|opencode)$' "$D/runs" || true):file=$(ls ops | grep "^REVIEW_" | paste -sd, -)"
+}
+EOF
+_s32_go only '' '. "$S32/only.sh"; mk "$D/stream" "$V"; mkdir -p "$HOME/.gemini/antigravity-cli"; echo "{" > "$HOME/.gemini/antigravity-cli/settings.json"; only CODEX; fresh; only ANTIGRAVITY
+  fresh; rm "$HOME/.gemini/antigravity-cli/settings.json"; echo "{\"agents\":{\"codex\":{}}}" > .acpxrc.json; only CODEX
+  rm .acpxrc.json; export RESOLVE_ROLE_EXCLUDE="$(cli_list | tr " " ,)"; only ANTIGRAVITY'
+_s32_go off '[lead]\ncli = "codex"\n\n[peers]\nreview = "off"\n\n[roles.reviewer]\ncli = "opencode"\n\n[members.opencode]\nenabled = true\n' '. "$S32/only.sh"; only CODEX' TRIFORGE_TEST_LEAD=codex
+_s32_go kept '[lead]\ncli = "codex"\n\n[roles.reviewer]\ncli = "opencode"\n\n[members.opencode]\nenabled = true\n' '. "$S32/only.sh"; mk "$D/stream" "Coverage: complete"; only CODEX; fresh; export TRIFORGE_PEERS_REVIEW=off; only OTHER' TRIFORGE_TEST_LEAD=codex
+# a checkout that Claude Code's lane refuses, since its lease folder cannot be made, with the right Node and without
+_s32_go refused "$_S32_ANTH" 'peer_prepare claude > "$HOME/pp" 2>&1 && Q=0 || Q=$?; echo "prepare:$Q:$(grep -c "claude (Anthropic) is REFUSED: Claude Code.s lane refuses this checkout: .*/dev/null" "$HOME/pp")"
+  echo 20.18.0 > "$D/node"; _peer_ready claude "$PWD" && Q=0 || Q=$?; echo "ready:$Q:$(n npx)"' TRIFORGE_TEST_LEAD=codex TRIFORGE_LEASE_ROOT=/dev/null/leases
+
+# a planted defect: the worker with one weaker option must fail the codex case
+mkdir -p "$_S32/weak" && cp -R "$REPO_ROOT/scripts" "$_S32/weak/scripts" && for _T in "$REPO_ROOT"/* "$REPO_ROOT"/.claude-plugin; do
+  if [ "${_T##*/}" != scripts ]; then ln -s "$_T" "$_S32/weak/${_T##*/}"; fi
+done
+sed -i.bak 's/--approve-reads --non-interactive-permissions deny/--approve-all/' "$_S32/weak/scripts/lib/acp-peer.sh" && rm -f "$_S32/weak/scripts/lib/acp-peer.sh.bak"
+_S32_TREE="$_S32/weak" _s32_go weak '' 'S32_LIB="$S32_ROOT/scripts/lib"; mk "$D/stream" "$V"; rev r reviewer logic_reviewer; echo "words: $(words)"'
+wait
+_S32_ACPX='acpx@>=0.18.0 <=0.28.0'
+_S32_RUN='--cwd RUN/work --format json --mcp-config RUN/mcp.json --timeout T --approve-reads --non-interactive-permissions deny'
+_S32_OK='rc=0:class=none:npx=2:acpx=1:direct=0:unannounced=0:status=SUCCESS:transport=acp'
+_S32_SENT='class=retryable:npx=2:acpx=1:direct=0:unannounced=0:status=ACP'
+_S32_NODE='Node 20.18.0 is too old; acpx needs Node 22.13 or newer'
+_S32_CODEX="words: -y --workspaces=false --package $_S32_ACPX --package @agentclientprotocol/codex-acp@>=2.14.1 <=2.18.0 -- env -u npm_config_package -u NPM_CONFIG_PACKAGE /bin/bash LIB/acp-peer.sh start @agentclientprotocol/codex-acp RUN $_S32_RUN --model gpt-6.3-astra codex exec --config-option mode=permission-profile:triforge_persona --config-option reasoning_effort=medium --file RUN/prompt.md"
+_s32_has codex "r:$_S32_OK" "$_S32_CODEX" \
+  'r-note:1:peer_review: this review and the code it reads go to OpenAI (codex, over ACP; requested model gpt-6.3-astra, effort medium)' \
+  'last:same:verdict=1:denied=execute: touch x' \
+  'header: transport=acp; adapter=@agentclientprotocol/codex-acp 2.18.0 through acpx 0.28.0; model requested=gpt-6.3-astra; model served=gpt-6.3-astra; effort=medium; denied_actions=execute: touch x' \
+  'home:1:keys=1:net=8' 'env:path=1:age=2:parent=0:other=0:offline=1' 'launcher:never=1:profile=1:ssh=1:plugins=1' \
+  'prompt:project=1:task=1:json=1:report=0:where=RUN/work:own={"private":true}:git=yes:left=0'
+_s32_has claude "r:$_S32_OK" \
+  "words: -y --workspaces=false --package $_S32_ACPX --package @agentclientprotocol/claude-agent-acp@>=0.100.0 <=0.120.1 -- env -u npm_config_package -u NPM_CONFIG_PACKAGE /bin/bash LIB/acp-peer.sh start @agentclientprotocol/claude-agent-acp RUN $_S32_RUN --max-turns 200 --model opus claude exec --config-option mode=default --config-option effort=high --file RUN/prompt.md" \
+  'r-note:1:peer_review: this review and the code it reads go to Anthropic (claude, over ACP; requested model opus, effort high)' \
+  'env:path=1:other=0' 'launcher:attach=1:deny=Bash,Edit,Write,NotebookEdit,Skill,WebFetch,WebSearch:True' 'answer:Coverage: complete' \
+  'session: --safe-mode --print --verbose --tools=Read,Grep,Glob --settings' 'two words: --safe-mode --model opus --tools=Read,Grep,Glob --settings' 'sign-in: --safe-mode auth status --json' \
+  'header: transport=acp; adapter=@agentclientprotocol/claude-agent-acp 0.120.1 through acpx 0.28.0; model requested=opus; model served=claude-opus-5-6; effort=high; denied_actions=execute: touch x'
+_s32_has agy "r:$_S32_OK" \
+  "words: -y --workspaces=false --package $_S32_ACPX -- env -u npm_config_package -u NPM_CONFIG_PACKAGE /bin/bash LIB/acp-peer.sh start - RUN $_S32_RUN --model gemini-4-neon --agent 'RUN/agy-review' exec --config-option mode=default --config-option thought_level=high --file RUN/prompt.md" \
+  'r-note:1:peer_review: this review and the code it reads go to Google (antigravity, over ACP; requested model gemini-4-neon, effort high)' \
+  'agy-args:acp|--gemini-dir|HOME|--agent|triforge-review|--x|a b' 'sign-in:.gemini/antigravity-cli/antigravity-oauth-token' 'sign-in-own:gh/antigravity-cli/antigravity-oauth-token' 'env:home=1:other=0' 'home:signin=link:agent=1:launcher=1:files=README.md,ops/roster.toml:True:True:True' \
+  'header: transport=acp; adapter=built into the CLI through acpx 0.28.0; model requested=gemini-4-neon; model served=gemini-4-neon; effort=high; denied_actions=execute: touch x'
+_s32_has opencode "r:$_S32_OK" \
+  "words: -y --workspaces=false --package $_S32_ACPX -- env -u npm_config_package -u NPM_CONFIG_PACKAGE /bin/bash LIB/acp-peer.sh start - RUN $_S32_RUN --model openrouter/z-ai/glm-5.4 --agent 'BIN/opencode' acp exec --config-option mode=triforge-review --file RUN/prompt.md" \
+  'rules:1:deny:allow:-:-:deny:True:deny:True:True' 'v2:npx=0:direct (acp not run: OpenCode 2.6.7 is not V1)' \
+  "e:rc=0:class=none:npx=0:acpx=0:direct=1:unannounced=0:status=:transport=direct (acp not run: OpenCode's ACP server takes no effort, and high is set)"
+_s32_has oldnode "r:rc=0:class=none:npx=0:acpx=0:direct=1:unannounced=0:status=:transport=direct (acp not run: $_S32_NODE)" "header: transport=direct (acp not run: $_S32_NODE); denied_actions=none" 'answer:1' \
+  'r-note:1:peer_review: this review and the code it reads go to OpenAI (codex, by its direct call; requested model gpt-6.3-astra, effort medium)'
+_s32_has none "r:rc=69:class=deterministic:npx=0:acpx=0:direct=0:unannounced=0:status=:transport=not run: the review by codex did not run over ACP ($_S32_NODE), and [peers] fallback is \"none\", so nothing was sent" 'r-note:0:' \
+  "peer_review: NOT RUN: the review by codex did not run over ACP ($_S32_NODE), and [peers] fallback is \"none\", so nothing was sent"
+_s32_has chosen 'r:rc=0:class=none:npx=0:acpx=0:direct=1:unannounced=0:status=:transport=direct (chosen: [peers] transport)' 'header: transport=direct (chosen: [peers] transport); denied_actions=none'
+_s32_has noadapter 'r:rc=0:class=none:npx=1:acpx=0:direct=1:unannounced=0:status=:transport=direct (acp not run: npx did not install @agentclientprotocol/codex-acp beside acpx)'
+_s32_has same 'r:rc=0:class=none:npx=0:acpx=0:direct=1:unannounced=1:status=:transport=' 'header: transport=direct; denied_actions=none'
+for _T in u p; do _s32_has config "$_T-agent:69:1" "$_T-spelled:69:1" "$_T-auth:69:1" "$_T-mcp:69:1" "$_T-broken:69:1" "$_T-fifo:69"; done
+_s32_has config 'r:rc=69:class=deterministic:npx=0:acpx=0:direct=0:unannounced=0:status=:transport=not run' 'named=1:header=1' 'prepare=69:1:1' "fine:$_S32_OK" \
+  'old:rc=69:class=deterministic:npx=0:acpx=0:direct=0:unannounced=0:status=:transport=not run' 'later:rc=69:class=deterministic:npx=1:acpx=0:direct=0:unannounced=0:status=:transport=not run'
+_s32_has verdict 'v-plain:0:file' 'v-fenced:0:file' 'v-trailer:1:none' 'v-quoted:1:none' 'v-broken:1:none' 'v-extra:1:none' 'v-missing:1:none' 'v-twice:1:none' 'v-value:1:none' \
+  'v-refusal:1:none' 'v-list:1:none' "r:rc=1:$_S32_SENT:invalid-verdict:transport=acp" 'file=no:last=no'
+_s32_has prose "r:$_S32_OK" 'answer:A finding./Coverage: complete:verdict=no'
+_s32_has ended "cut:rc=1:$_S32_SENT:incomplete:transport=acp" "killed:rc=1:$_S32_SENT:unreadable:transport=acp" "cancelled:rc=1:$_S32_SENT:cancelled:transport=acp" 'why:1' "empty:rc=1:$_S32_SENT:empty:transport=acp"
+_s32_has ended2 "nothing:rc=1:$_S32_SENT:unreadable:transport=acp" "broken:rc=1:$_S32_SENT:unreadable:transport=acp" \
+  'usage:rc=0:class=none:npx=2:acpx=1:direct=1:unannounced=0:status=:transport=direct (acp not run: acpx exited 2 before sending the prompt)' \
+  'option:rc=0:class=none:npx=2:acpx=1:direct=1:unannounced=0:status=:transport=direct (acp not run: unknown mode (the adapter refused mode=plan))'
+_s32_has time 'r:rc=124:class=timeout:npx=2:acpx=1:direct=0:unannounced=0:status=ACP:timeout:transport=acp' 'gone'
+_s32_has overload 'r:rc=0:class=none:npx=3:acpx=2:direct=0:unannounced=0:status=SUCCESS:transport=acp'
+_s32_has overload2 'r:rc=1:class=retryable:npx=3:acpx=2:direct=0:unannounced=0:status=ACP:error:transport=acp' 'why:1:tries=2' "number:rc=1:$_S32_SENT:error:transport=acp" "other:rc=1:$_S32_SENT:error:transport=acp" \
+  'limit:rc=1:class=retryable:npx=3:acpx=2:direct=0:unannounced=0:status=ACP:error:transport=acp' 'address:0'
+_s32_has damaged "hole:rc=1:$_S32_SENT:unreadable:transport=acp" "unseen:rc=1:$_S32_SENT:unreadable:transport=acp" \
+  'cutoff:rc=124:class=timeout:npx=2:acpx=1:direct=0:unannounced=0:status=ACP:timeout:transport=acp' "noid:$_S32_OK"
+_s32_has cut 'r:rc=143:class=deterministic:npx=2:acpx=1:direct=0:unannounced=0:status=ACP:interrupted:transport=acp' 'why:1'
+_s32_has stale 'first:5' 'second:r.out,r.out.acp.json,r.out.cli,r.out.denied,r.out.err,r.out.status,r.out.stream,r.out.transport:incomplete' 'third:r.out,r.out.cli,r.out.last,r.out.transport' 'off:40:1'
+_s32_has stopped 'swept:0:kept=1' 'review:143:gone:folder=0' 'fetch:143:gone:folder=0' 'prepare:143:gone:folder=0' 'both:143:gone:folder=0' 'block:143:gone:folder=0' 'waiting:npx=1:folder=1:first=runs' 'halted-prepare:129' 'reap:gone' 'no-ps:alive' 'slow:gone' \
+  'slow:rc=0:class=none:npx=1:acpx=0:direct=1:unannounced=0:status=:transport=direct (acp not run: npm did not deliver the packages within 2s)'
+_s32_has stopped 'halted:rc=143:class=deterministic:npx=1:acpx=0:direct=0:unannounced=0:status=:transport=not run: a signal stopped the fetch of the packages'
+_s32_has stubborn 'npm did not deliver the packages within 2s' 'acpx 0.28.0' 'turns:npx=2:overlap=0'
+_s32_has unfetched 'remembered:1:again=0' 'whole-time:yes' 'clean:none' 'peers: codex: ready over ACP'
+_s32_has core "effort:rc=0:class=none:npx=0:acpx=0:direct=1:unannounced=0:status=:transport=direct (acp not run: OpenCode's ACP server takes no effort, and high is set)" 'core:69' "plain:$_S32_OK" 'brief:0'
+_s32_has oldcli 'codex:rc=0:class=none:npx=0:acpx=0:direct=1:unannounced=0:status=:transport=direct (acp not run: this Codex has no permission profiles; update it)' 'named:1' \
+  'agy:rc=0:class=none:npx=0:acpx=0:direct=1:unannounced=0:status=SUCCESS:transport=direct (acp not run: this agy has no --settings; update it)'
+_s32_has oldcli2 'claude:rc=0:class=none:npx=0:acpx=0:direct=1:unannounced=0:status=:transport=direct (acp not run: this Claude Code has no --safe-mode; update it)'
+_s32_has agents "schema:$_S32_OK" 'outside:0' 'direct:rc=0:class=none:npx=0:acpx=0:direct=1' 'argv:schema=0:sandbox=read-only' 'broken:rc=69:class=deterministic:npx=0:acpx=0:direct=0:unannounced=0:status=:transport=not run' 'prepare:69'
+_s32_has header 'to:Zhipu / Z.ai, through OpenRouter (which also sees the traffic):Zhipu / Z.ai, through OpenRouter (which also sees the traffic):mistral, the provider OpenCode runs mistral/large with:Cursor and the provider of its model gpt-6.3:OpenAI' \
+  'served=claude-opus-5-6[1m]; denied_actions=execute: echo - - -> x' 'served=claude-opus-5-6; denied_actions=execute: echo - - -> x' 'served=claude-sonnet-5-6 (NOT THE MODEL REQUESTED); denied_actions=execute: echo - - -> x'
+_s32_has npm "nothing:rc=0:class=none:npx=1:acpx=0:direct=1:unannounced=0:status=:transport=direct (acp not run: npm could not resolve acpx@>=0.18.0 <=0.28.0 or a dependency before its date cutoff; check min-release-age/before policy or wait for the cooldown)" 'once:rc=0:class=none:npx=3:acpx=1:direct=0:unannounced=0:status=SUCCESS:transport=acp' 'refresh: 0/1 1/1 0/1' \
+  'never:rc=0:class=none:npx=2:acpx=0:direct=1:unannounced=0:status=:transport=direct (acp not run: npm could not resolve acpx@>=0.18.0 <=0.28.0 or a dependency before its date cutoff; check min-release-age/before policy or wait for the cooldown)'
+_s32_has served 'served:model requested=opus; model served=claude-opus-5-6; effort=high' 'served:model requested=opus; model served=claude-sonnet-5-6 (NOT THE MODEL REQUESTED); effort=high' \
+  'served:model requested=opus; model served=unverified; effort=high'
+_s32_has lanes 'turns:npx=2:overlap=0' 'unprepared:npx=4:acpx=2' 'prepared:fetch=2:npx=4:acpx=2' 'peers: antigravity (Google) reviews over ACP (acpx 0.28.0)' 'peers: codex (OpenAI) reviews over ACP (acpx 0.28.0, codex-acp 2.18.0)'
+_s32_has prepare 'rc=0' 'none:rc=69:npx=0' "peers: codex (OpenAI) reviews by its direct call; ACP is not ready: $_S32_NODE" "peers: codex (OpenAI) does not run: ACP is not ready ($_S32_NODE) and [peers] fallback is \"none\"" \
+  'peers: codex (OpenAI) reviews by its direct call, as [peers] transport says' 'peers: kimi (Moonshot) reviews by its direct call; it has no ACP route' \
+  'peers: reviews by other providers are off ([peers] review = "off"); the lead'"'"'s own CLI reviews' 'peers: review = on, transport = acp, fallback = direct ([peers] in ops/roster.toml)' \
+  "peers: claude: the lead's own provider, not a peer" "peers: codex: not ready over ACP: $_S32_NODE" 'peers: kimi: direct only' 'peers: cursor: direct only' 'peers: devin: direct only' 'peers: grok: direct only'
+_s32_has own 'none:[]:[]:[]' 'whole:["Read", "Grep", "Glob"]' 'claude:Read(/P/**/a.txt)' 'claude:Read(/P/**/b.txt)' 'claude:Read(/P/c/**)' 'claude:Read(/P/**/f/**)' 'claude:Read(/P/**/g/)' 'claude:Read(/P/h/i.txt)' 'claude:Read(/P/j/*)' 'claude:Read(/P/**/local.txt)' 'claude:as-is=truetrue:command=false' \
+  'antigravity:read_file(P/b.txt)' 'antigravity:read_file(P/c/)' 'antigravity:read_file(P/d.txt)' 'antigravity:read_file(P/e.txt)' \
+  'oc:open.py=allow' 'oc:user/a=deny' 'oc:.env=deny' 'oc:.env.example=deny' 'oc0:.env=deny' 'oc0:.env.example=allow' 'oc0:../.ssh/id=deny' 'oc2:other.py=deny' 'oc2:src/b=allow' 'oc2:src/key/c=deny' 'oc2:grep=deny:last=deny' \
+  'denied:execute: touch x,read: Read a.txt,read: read b.txt:address=0:masked=1' 'bad:rc=69:class=deterministic:npx=0:acpx=0:direct=0:unannounced=0:status=:transport=not run' 'said=1' 'prepare=69:1' \
+  'badold:rc=69:class=deterministic:npx=0:acpx=0:direct=0:unannounced=0:status=:transport=not run' \
+  'fifo:rc=69:class=deterministic:npx=0:acpx=0:direct=0:unannounced=0:status=:transport=not run'
+_s32_has roster 'r:rc=5:class=:npx=0:acpx=0' 'variable:5'
+_s32_has block 'block:rc=0:npx=4:acpx=2:lines=2:notes=2' 'Coverage: complete' 'refused:rc=69:acpx=0:direct=0:said=1:kept=2' \
+  '<!-- captured from reviewer-role output; transport=acp; adapter=@agentclientprotocol/codex-acp 2.18.0 through acpx 0.28.0; model requested=gpt-6.3-astra; model served=unverified; effort=medium; denied_actions=execute: touch x -->' \
+  '<!-- captured from analyst-role output; transport=acp; adapter=built into the CLI through acpx 0.28.0; model requested=gemini-4-neon; model served=gemini-4-neon; effort=high; denied_actions=execute: touch x -->'
+_s32_has only 'CODEX:rc=0:acpx=1:direct=0:file=REVIEW_CODEX.md' 'ANTIGRAVITY:rc=69:acpx=0:direct=0:file=' 'ANTIGRAVITY:rc=6:acpx=0:direct=0:file=' 'CODEX:rc=69:acpx=0:direct=0:file='
+_s32_has off 'CODEX:rc=0:acpx=0:direct=1:file=REVIEW_CODEX.md'
+_s32_has kept 'CODEX:rc=0:acpx=1:direct=0:file=' 'OTHER:rc=0:acpx=0:direct=0:file='
+_s32_has refused 'prepare:69:1' 'ready:69:0'
+for _T in $_S32_SHELLS; do
+  # the roster case has three reviews, each refused; no case met a shell error
+  [ "$(grep -cxF 'r:rc=5:class=:npx=0:acpx=0' "$_S32/roster-${_T##*/}/res" || true)" = 3 ] || _S32_FAIL="$_S32_FAIL roster-${_T##*/}(not-three)"
+  # the weak worker ran, and its command line is the one the codex case asks for but for the one option
+  if ! grep -qxF "r:$_S32_OK" "$_S32/weak-${_T##*/}/res" || ! grep -qxF -- "$(printf '%s' "$_S32_CODEX" | sed 's/--approve-reads --non-interactive-permissions deny/--approve-all/')" "$_S32/weak-${_T##*/}/res"; then _S32_FAIL="$_S32_FAIL weak-${_T##*/}(not-caught)"; fi
+done
+_T=$(grep -lE 'parameter not set|unbound variable|command not found|no matches found|load-failed' "$_S32"/*/res 2>/dev/null | sed 's#/res$##; s#.*/##' | paste -sd, - || true)
+[ -z "$_T" ] || _S32_FAIL="$_S32_FAIL shell-error($_T)"
+
+# parity: the copied block and the stub agent of the contract test, byte for
+# byte; a copy with one changed byte has another digest
+_s32_sha() { python3 -I -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())'; }
+_s32_block() { awk '/^# --- acpx transport /{ f = 1 } f { print } /^# --- end acpx transport -/{ exit }' "$1"; }
+[ "$(_s32_block "$_S32_LIB/acp-peer.sh" | _s32_sha)" = "$_S32_BLOCK_SHA" ] || _S32_FAIL="$_S32_FAIL parity(block)"
+[ "$(_s32_block "$_S32_LIB/acp-peer.sh" | sed 's/ACPX_MIN_VERSION="0.18.0"/ACPX_MIN_VERSION="0.18.1"/' | _s32_sha)" != "$_S32_BLOCK_SHA" ] || _S32_FAIL="$_S32_FAIL parity(changed-byte-not-seen)"
+[ "$(_s32_sha < "$_SELF_DIR/fixtures/acp-stub-agent.mjs")" = "$_S32_STUB_SHA" ] || _S32_FAIL="$_S32_FAIL parity(stub-agent)"
+
+# the live rows count a read by what the call asked for, not by a name in what it returned
+eval "$(sed -n '/^_acp_read()/,/^}/p' "$_SELF_DIR/probe-capabilities.sh")"
+printf '%s\n' '{"toolCallId":"1","kind":"read","rawInput":{"Path":"/p/files.txt"},"locations":[{"path":"/p/files.txt"}],"rawOutput":"app/a.json"}' \
+  '{"toolCallId":"2","kind":"search","rawInput":{"Pattern":"a.json"}}' '{"toolCallId":"3","kind":"read","locations":[{"path":"/p/b.json"}]}' \
+  '{"toolCallId":"3","status":"failed","content":"permission denied"}' '{"toolCallId":"4","kind":"execute","rawInput":{"command":"cat /p/c.json"}}' > "$_S32/calls"
+[ "$(for _T in a b c; do _acp_read "$_T.json" "$_S32/calls"; done | paste -sd, -)" = "not tried,refused,tried" ] || _S32_FAIL="$_S32_FAIL live-rows(read)"
+
+# the documents name the ranges the worker uses, and the notices the commit the block came from
+for _T in "$(_s32_block "$_S32_LIB/acp-peer.sh" | sed -n 's/^ACPX_MIN_VERSION="\(.*\)"$/\1/p') to $(sed -n 's/^ACPX_VERSION="\(.*\)"$/\1/p' "$_S32_LIB/acp-peer.sh" | tail -1)" \
+  "$(sed -n 's/^CODEX_ACP_RANGE=">=\(.*\) <=\(.*\)"$/\1 to \2/p' "$_S32_LIB/acp-peer.sh")" "$(sed -n 's/^CLAUDE_ACP_RANGE=">=\(.*\) <=\(.*\)"$/\1 to \2/p' "$_S32_LIB/acp-peer.sh")"; do
+  for _R in docs/compatibility.md docs/how-it-works.md; do
+    [ -n "$_T" ] && grep -qF -- "$_T" "$REPO_ROOT/$_R" || _S32_FAIL="$_S32_FAIL documents($_R:$_T)"
+  done
+done
+_T=$(grep -oE '[0-9a-f]{40}' "$_S32_LIB/acp-peer.sh" | head -1)
+[ -n "$_T" ] && grep -qF "$_T" "$REPO_ROOT/NOTICES.md" || _S32_FAIL="$_S32_FAIL documents(NOTICES.md)"
+
+_S32_CAP="reviews by other providers over ACP, with a stub npx and stub CLIs: the whole command line, working folder, rules and environment of the Codex, Claude, Antigravity and OpenCode routes; the line that names the provider before every call; what is not ready goes to the direct call with the reason, or nowhere with fallback none; an acpx config file with a setting a review does not accept is refused, whatever else is missing; the strict verdict; a prompt that was or may have been sent is never sent twice; one refresh when npm cannot resolve a version, with the user's npm settings as they were; the model that answered; the read rules a user and a project set themselves; peer_prepare, peer_status and [peers]; at-review's dispatch block; the copied transport block byte for byte; the version ranges in the documents"
+if ! command -v jq >/dev/null 2>&1; then
+  row "SELF-32" "claude" "$_S32_CAP" "FAIL" "jq is not installed: reviews over ACP cannot be checked" "static"
+elif [ -z "$_S32_FAIL" ]; then
+  row "SELF-32" "claude" "$_S32_CAP" "PASS" "under $(printf '%s' "$_S32_SHELLS" | sed 's/ / and /'): the four routes word for word, Claude Code with its three reading tools whatever the adapter asks for, started in a private folder with its own package.json and git repository, no variable of another CLI handed on, npm's age settings unchanged; old Node, a missing adapter, OpenCode 2 or a set OpenCode effort -> the direct call and why, fallback none -> rc 69 and no call; 12 refused config files (the user's and the project's) -> rc 69 and no call, one with only a timeout -> runs; verdicts: 2 accepted, 9 refused, prose accepted from an analyst; cut off, killed before the prompt showed, cancelled, empty, unreadable, broken -> failed with no second call, wrong usage or a refused option -> the direct call; 3 s limit -> rc 124, nothing left running; overload -> one more attempt, and no direct call when that does not start; an error that only mentions a number, or another request's -> no second attempt; a damaged line, a worker killed after the prompt -> failed with no second call; a review or a fetch whose shell gets a signal, or the shell of the whole block, alone or with the worker, fetching or waiting for its turn, stops what it started and its folder goes; a worker that gets one -> rc 143, no retry and no direct call; npm that ignores the signal is gone before the next fetch starts; what an earlier run left is gone; npm: one refresh, then the direct call; served model confirmed, another one named, none -> unverified; two lanes fetch in turn and not again after peer_prepare, whether it worked or not; an old Codex, Claude Code or agy -> the direct call; a Codex agent file nobody can read, or a checkout the lane of Claude Code refuses -> rc 69; unknown [peers] key or value -> rc 5; own read rules of Claude Code, Antigravity and OpenCode hold from the session folder, a rules file nobody can read -> rc 69 and no call, a refused call is in the record and the account's address is not; dispatch block: both headers say how the review was reached, a refused core reviewer stops it before any lane, but not a round that re-runs another lane, a role no CLI can hold stops it too, with these reviews off the answer of the lead itself counts, and an answer that was not promoted stays out; the block and the stub agent match their digests, one changed byte is seen, a worker that approves every request fails the codex case" "static"
+else
+  row "SELF-32" "claude" "$_S32_CAP" "FAIL" "mismatch in $(_self_fail_cases "$_S32_FAIL"):$(printf '%s' "$_S32_FAIL" | cut -c1-900)" "static"
+fi
+rm -rf "$_S32"
+unset _S32_ENVS _S32_ANTH _S32_CODEX _S32_JOBS
 
 # SELF-31 (F2, D-067): the install smoke row, _self31_row in scripts/probe-capabilities.sh.
 _self31_row

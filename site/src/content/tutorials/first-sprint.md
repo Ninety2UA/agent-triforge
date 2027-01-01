@@ -10,6 +10,7 @@ You need:
 
 - Claude Code, Antigravity (`agy`) and Codex, each installed and logged in. [Getting started](/docs/getting-started/#prerequisites) lists the versions and the checks.
 - git, and Python 3, which the hooks use.
+- Node 22.13 or later and `jq`, which reviews over ACP use. Without them the same reviews run by each CLI's own command.
 - On macOS, GNU coreutils (`brew install coreutils`). Without a `timeout` command the helper refuses to call another CLI.
 
 The sprint sends prompts and code to Anthropic, Google and OpenAI, the providers behind those CLIs. [Data egress](/guides/data-egress/) says what goes where.
@@ -135,7 +136,7 @@ Setup goes through the project in this order:
 3. It shows each role with its CLI, model and effort. Keep the defaults, or change any of them. [The roster](/roster/) lists the defaults.
 4. It offers each optional CLI. You pick a model for it or decline it, and a decline is remembered. Devin joins only with your consent on record.
 5. It lists the instruction files and offers to add Triforge's pointer block to the project's root `AGENTS.md`. It changes a file only after you say yes.
-6. It lists which providers receive your code.
+6. It lists which providers receive your code, and how each reviewer is reached: [over ACP](/docs/how-it-works/#reviews-by-another-providers-model) or by its own command.
 
 It ends with a status table, one row per CLI, and a verdict: `resolved`, `resolved, with warnings`, or `UNRESOLVED` with the exact fix. Then it offers to commit what it wrote.
 

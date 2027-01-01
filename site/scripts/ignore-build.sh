@@ -20,7 +20,7 @@ fi
 # skills, personas and docs pages it renders, the README (FAQ, install block, release table), the
 # plugin version, the templates (the shipped roster among them), and the CLI registry and DOC_PAGES
 # list it parses. Also every other repo file a page links to, because the build checks that each one
-# exists: AGENTS.md, the hooks, ops/, the Codex agents, Pi's package.json and two scripts.
+# exists: AGENTS.md, NOTICES.md, the hooks, ops/, the Codex agents, Pi's package.json and two scripts.
 inputs=(
   ':/site'
   ':/skills'
@@ -32,6 +32,7 @@ inputs=(
   ':/scripts/lib/registry.sh'
   ':/scripts/validate-versions.sh'
   ':/AGENTS.md'
+  ':/NOTICES.md'
   ':/hooks'
   ':/ops'
   ':/codex-agents'

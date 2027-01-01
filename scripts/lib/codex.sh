@@ -14,6 +14,20 @@ fi
 # Codex invocation
 # ---------------------------------------------------------------------------
 
+# _codex_schema_file <agent-name> <output_schema>: the path of the schema an
+# agent's output_schema key names: a file directly in the plugin's
+# codex-agents/, never a path that leads elsewhere. rc 1 with a warning when
+# there is none, and the agent runs without a schema.
+_codex_schema_file() {
+  local FILE="${_TRIFORGE_PLUGIN_ROOT}/codex-agents/$2"
+  case "$2" in
+    */*|.*) ;;
+    *) if [ -f "$FILE" ]; then printf '%s\n' "$FILE"; return 0; fi ;;
+  esac
+  echo "invoke_codex: WARNING agent '$1' requests output_schema '$2' but no such file is in ${_TRIFORGE_PLUGIN_ROOT}/codex-agents/ — running without an output schema" >&2
+  return 1
+}
+
 # Codex has no CLI flag to pick a subagent — upstream "subagents" are only
 # spawned from within a running session. So we simulate it: extract the agent's
 # config from agents.toml and pass it as -c/-s/-a overrides, with the
@@ -108,11 +122,9 @@ invoke_codex() {
   local CMD=(codex exec --disable plugins)
   [ -n "$AGENT_MODEL" ]    && CMD+=(-m "$AGENT_MODEL")
   [ -n "$AGENT_EFFORT" ]   && CMD+=(-c "model_reasoning_effort=\"${AGENT_EFFORT}\"")
-  if [ -n "$AGENT_SANDBOX" ]; then
-    CMD+=(-s "$AGENT_SANDBOX")
-  else
-    CMD+=(-s workspace-write)
-  fi
+  # CODEX_DEFAULT_SANDBOX: dispatch_role's for a reviewer or an analyst whose
+  # agent entry names none, or whose agents file cannot be read.
+  CMD+=(-s "${AGENT_SANDBOX:-${CODEX_DEFAULT_SANDBOX:-workspace-write}}")
   if [ -n "$AGENT_APPROVAL" ]; then
     CMD+=(-c "approval_policy=\"$AGENT_APPROVAL\"")
   else
@@ -141,11 +153,7 @@ invoke_codex() {
       fi
     fi
     if [ "$SCHEMA_GATE" -eq 1 ]; then
-      if [ -f "${_TRIFORGE_PLUGIN_ROOT}/codex-agents/${AGENT_OUTPUT_SCHEMA}" ]; then
-        SCHEMA_PATH="${_TRIFORGE_PLUGIN_ROOT}/codex-agents/${AGENT_OUTPUT_SCHEMA}"
-      else
-        echo "invoke_codex: WARNING agent '${AGENT_NAME}' requests output_schema '${AGENT_OUTPUT_SCHEMA}' but no such file under ${_TRIFORGE_PLUGIN_ROOT}/codex-agents/ — running without --output-schema" >&2
-      fi
+      SCHEMA_PATH=$(_codex_schema_file "$AGENT_NAME" "$AGENT_OUTPUT_SCHEMA") || SCHEMA_PATH=""
     fi
   fi
 

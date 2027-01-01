@@ -36,6 +36,11 @@ _self_seam_init() {
   # cases that test it set their own.
   unset CLAUDE_CONFIG_DIR
   export TRIFORGE_TEST_LEAD=claude
+  # Reviews by other providers take their direct calls in the rows, whose stubs
+  # are those CLIs: no row starts npx or needs Node. SELF-32 is the row of the
+  # reviews over ACP and sets its own.
+  unset TRIFORGE_PEERS_REVIEW TRIFORGE_PEERS_FALLBACK
+  export TRIFORGE_PEERS_TRANSPORT=direct
   mkdir -p "${WORK}/self-seam"
   printf '#!/bin/sh\n# SELF seam default builder: reports and does nothing\necho "Status: BLOCKED (no fake builder named for this row)"\n' > "${WORK}/self-seam/no-builder.sh"
   chmod +x "${WORK}/self-seam/no-builder.sh"

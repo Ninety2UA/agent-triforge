@@ -5,7 +5,7 @@ argument-hint: "<goal description>"
 disable-model-invocation: true
 metadata:
   triforge-consumer: "lead"
-  version: "4.4.1"
+  version: "4.5.0"
 ---
 
 # Coordinate (full sprint cycle)

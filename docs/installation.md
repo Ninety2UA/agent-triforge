@@ -6,7 +6,7 @@ Check each CLI, install Triforge under a Claude Code or Codex lead, add the port
 
 ## Prerequisites
 
-You need the core trio installed and logged in, Python 3, and on macOS GNU coreutils. The commands below are the READY probes [`at-setup`](../skills/at-setup/SKILL.md) runs for you; run them yourself to check a CLI before you install the plugin. Floors and tested versions are under [Compatibility](compatibility.md).
+You need the core trio installed and logged in, Python 3, and on macOS GNU coreutils. For reviews over ACP you also need Node 22.13 or later and `jq`; without them the same reviews run by each CLI's own command. The commands below are the READY probes [`at-setup`](../skills/at-setup/SKILL.md) runs for you; run them yourself to check a CLI before you install the plugin. Floors and tested versions are under [Compatibility](compatibility.md).
 
 Core trio:
 
@@ -29,6 +29,10 @@ python3 --version
 # GNU timeout (on macOS: brew install coreutils, which provides gtimeout); without one
 # the helper refuses to call an external CLI (rc 96) and session start warns
 command -v timeout || command -v gtimeout
+
+# Node ≥ 22.13 with npx, and jq: reviews by another provider's model over ACP.
+# npx fetches the rest during at-setup or on the first review (docs/how-it-works.md)
+node --version && command -v npx && jq --version
 ```
 
 Optional tier. You can add these later through `at-setup` to use them as builders or reviewers; an absent one is skipped cleanly in every roster fallback chain:
@@ -92,7 +96,7 @@ grok --model grok-4.7 --output-format json -p "Respond with only: READY"
 
 4. Start the lead (`claude` or `codex`) in your project. The first session bootstraps the project's `ops/` directory ([Automatic project bootstrapping](project-layout.md#automatic-project-bootstrapping)).
 
-5. Run `/at-setup` (`$agent-triforge:at-setup` in a Codex prompt). After checking that the core trio is live (it names the fix for any CLI that isn't), it asks which CLI leads the project, Claude Code or Codex. For Codex it shows the project trust entry, the hook trust and the full-access launch line, which you type yourself. Role assignment comes next: keep the shipped defaults (recommended) or change any role's CLI, model and effort. You then enroll each optional CLI with a model you choose, or decline it. Setup lists the instruction files in the project and the directories above it. It offers to add the pointer block from [`templates/AGENTS.md`](../templates/AGENTS.md) to the project's root `AGENTS.md` (Triforge ships no `CLAUDE.md`), and when a `CLAUDE.md` would hide `AGENTS.md` from Claude Code (under the default `instructionFiles` mode, `claude-md-or-agents-md`; a user-tier setting changes this), it also offers the `@AGENTS.md` import line. It changes a file only after you say yes. Before it writes the lead, it lists which providers receive your code. It is idempotent, so you can rerun it any time.
+5. Run `/at-setup` (`$agent-triforge:at-setup` in a Codex prompt). After checking that the core trio is live (it names the fix for any CLI that isn't), it asks which CLI leads the project, Claude Code or Codex. For Codex it shows the project trust entry, the hook trust and the full-access launch line, which you type yourself. Role assignment comes next: keep the shipped defaults (recommended) or change any role's CLI, model and effort. You then enroll each optional CLI with a model you choose, or decline it. Setup lists the instruction files in the project and the directories above it. It offers to add the pointer block from [`templates/AGENTS.md`](../templates/AGENTS.md) to the project's root `AGENTS.md` (Triforge ships no `CLAUDE.md`), and when a `CLAUDE.md` would hide `AGENTS.md` from Claude Code (under the default `instructionFiles` mode, `claude-md-or-agents-md`; a user-tier setting changes this), it also offers the `@AGENTS.md` import line. It changes a file only after you say yes. Before it writes the lead, it lists which providers receive your code and how each reviewer is reached: [over ACP](how-it-works.md#reviews-by-another-providers-model) and ready, not ready with the reason, or by its own command. It is idempotent, so you can rerun it any time.
 
 ## Portable skills in Devin and Pi
 

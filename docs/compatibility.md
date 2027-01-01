@@ -2,7 +2,7 @@
 
 # Compatibility
 
-Floors and most tested versions come from the newest capability probe record, the 2026-11 cycle, kept in the maintainer's own records. OpenCode and Cursor were last run live on Linux for 4.4.1. 4.4.0 moved the pins without a new full record: the Claude, agy and Codex lanes were run live on them (a builder lease, a read persona on Claude and on Codex, a Codex reviewer, an agy analyst), and the rest is covered by the static self-tests. "The current record" always means the newest `ops/research/*-probe-record.md`. A CLI the probe host could not exercise says so in its row and why. The core trio is required, and the optional tier is enrolled through `at-setup`. This baseline supersedes the September 2026 one, as that one superseded July's (D-034).
+Floors and most tested versions come from the newest capability probe record, the 2026-11 cycle, kept in the maintainer's own records. Reviews over ACP were run live for 4.5.0 (the section below). OpenCode and Cursor were last run live by their own commands on Linux for 4.4.1. 4.4.0 moved the pins without a new full record: the Claude, agy and Codex lanes were run live on them (a builder lease, a read persona on Claude and on Codex, a Codex reviewer, an agy analyst), and the rest is covered by the static self-tests. "The current record" always means the newest `ops/research/*-probe-record.md`. A CLI the probe host could not exercise says so in its row and why. The core trio is required, and the optional tier is enrolled through `at-setup`. This baseline supersedes the September 2026 one, as that one superseded July's (D-034).
 
 | CLI | Tier | Floor (KTD-13) | Tested | READY probe |
 |---|---|---|---|---|
@@ -28,6 +28,31 @@ Why these floors:
 - Kimi 0.33.0 is the agent-core-v2 engine with `--agent-file`.
 - Devin 3000.10.31 is the first build where a deny rule wins over an allow rule, which its per-run config relies on. Its versions jumped from 2026.x to 3000.x in July 2026.
 - Grok Build 1.0.34 is the build the GRK probe rows passed on: `dontAsk` with deny rules, the workspace sandbox, streaming JSON, and the switches that stop it reading Claude Code's config.
+
+## Reviews over ACP
+
+What a [review by another provider's model](how-it-works.md#reviews-by-another-providers-model) needs besides its CLI. Without it, the same review runs by the CLI's own command.
+
+| Needed | Range | Tested |
+|---|---|---|
+| Node.js with `npx` | ≥ 22.13 | 22.13.0 and 24.24.0 on Linux, 26.15.1 on macOS |
+| `jq` | any current version | 1.7 on Linux, the version macOS ships |
+| `acpx`, fetched by `npx` | 0.18.0 to 0.28.0 | all 22 releases in the range on Linux, both ends on macOS |
+| `@agentclientprotocol/codex-acp`, fetched by `npx` | 2.14.1 to 2.18.0 | both ends |
+| `@agentclientprotocol/claude-agent-acp`, fetched by `npx` | 0.100.0 to 0.120.1 | both ends |
+
+`acpx` 0.18.0 is the floor because it stops approving requests that only look like a read. The ceiling moves when a newer release has passed `scripts/acpx-contract.sh`, which drives the real `acpx` against a stand-in agent.
+
+What ran live, on Debian 13 and macOS, with the direct call ruled out:
+
+| Reviewer | CLI version | Model that answered |
+|---|---|---|
+| Codex | 0.180.0 | `gpt-6.3-astra` |
+| Claude Code, under a Codex lead | 2.1.358 | `claude-sonnet-5-6`, `claude-opus-5-6` |
+| Antigravity | 1.6.7 | `gemini-4-neon` |
+| OpenCode V1 | 1.19.6 (Linux only) | OpenCode reports none; `opencode/big-pickle` was asked for, not the shipped GLM pin |
+
+Each one found a planted access flaw, wrote nothing, and was refused the files closed to it. The CLI itself must be recent enough for its rules: a Codex with permission profiles, a Claude Code with `--safe-mode`, an `agy` with an ACP server and `--settings`. Triforge checks for the feature, not for a version, and names what is missing.
 
 Security fixes, recorded apart from the floors (a floor is the oldest build Triforge runs on; these are the builds to be on):
 

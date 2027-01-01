@@ -1,0 +1,43 @@
+# Weekly: does the newest acpx on npm still behave the way the reviews over ACP
+# need it to? Users get a release only inside the range scripts/lib/acp-peer.sh
+# names, so a failure here breaks no one; it says the ceiling stays. When the
+# newest release passes, the summary says the ceiling can move: run
+# scripts/acpx-contract.sh --all and a live review per route first.
+name: acpx canary
+
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acpx-canary
+  cancel-in-progress: false
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false # the packages npx fetches run here
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.13.0"
+
+      - name: acpx contract test, with the newest release
+        run: |
+          RC=0
+          /bin/bash scripts/acpx-contract.sh --newest > "$RUNNER_TEMP/contract.log" 2>&1 || RC=$?
+          cat "$RUNNER_TEMP/contract.log"
+          {
+            echo '```text'
+            cat "$RUNNER_TEMP/contract.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$RC"

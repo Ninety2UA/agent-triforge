@@ -1,6 +1,6 @@
 # Phase 3: the review lanes (core lanes and personas, all in one round)
 
-Read `ops/TASKS.md` to determine the review scope (tasks marked `[R]`). Run the dispatch block with `REVIEW_PKG` set to the directory the review-package block printed. Both core lanes get the package in their prompt, whatever CLI holds the role, and each specialist persona reads `$REVIEW_PKG/package.md` as its input. Devin and Grok in a core role run read-class with no shell, the Antigravity reviewer runs no command, and the cost to Codex is the tokens of a diff it would read anyway. Without a package no lane starts. The block prints a run directory; set `REVIEW_RUN` to it in the wait, optional-lanes and synthesis blocks, which read the list of lanes this cycle dispatched from it. Every block here runs the same under bash and zsh, the shell both leads' tools use on macOS. `$SKILL_DIR` is the directory this skill was loaded from (SKILL.md explains it).
+Read `ops/TASKS.md` to determine the review scope (tasks marked `[R]`). Run the dispatch block with `REVIEW_PKG` set to the directory the review-package block printed. Both core lanes get the package in their prompt, whatever CLI holds the role, and each specialist persona reads `$REVIEW_PKG/package.md` as its input. A core role held by another provider's Codex, Claude, Antigravity or OpenCode V1 runs over ACP, started in a private empty folder; `peer_prepare` prints how each one is reached before anything starts, and `[peers]` in `ops/roster.toml` turns these reviews off or back to the direct calls. Devin and Grok in a core role run read-class with no shell, the Antigravity reviewer runs no command, and the cost to Codex is the tokens of a diff it would read anyway. Without a package no lane starts. The block prints a run directory; set `REVIEW_RUN` to it in the wait, optional-lanes and synthesis blocks, which read the list of lanes this cycle dispatched from it. Every block here runs the same under bash and zsh, the shell both leads' tools use on macOS. `$SKILL_DIR` is the directory this skill was loaded from (SKILL.md explains it).
 
 `REVIEW_ONLY`, unset on a cycle's first round, re-runs named lanes inside the cycle: synthesis, step 6, says when. It keeps `REVIEW_RUN` and its lane list, archives only those lanes' files, and starts only those lanes.
 
@@ -8,7 +8,7 @@ The personas run detached (`persona_spawn`): a top-tier persona can outlast one 
 
 ## Contents
 
-- The dispatch block (the package check, `REVIEW_ONLY`, fresh-cycle guard, the run directory and its lane list, the learnings gate, the specialist personas and the gated `learnings-researcher` started detached, roster-driven dispatch of the core lanes, promotion of their captured output, the structured-verdict fold and its Coverage line).
+- The dispatch block (the package check, `REVIEW_ONLY`, the check on the reviewers of other providers, fresh-cycle guard, the run directory and its lane list, the learnings gate, the specialist personas and the gated `learnings-researcher` started detached, roster-driven dispatch of the core lanes, promotion of their captured output, the structured-verdict fold and its Coverage line).
 - The wait block (`persona_wait` in budgeted steps, then the specialists' exit codes and reports).
 - What rc 40 means.
 
@@ -52,6 +52,16 @@ if [ -n "$REVIEW_ONLY" ]; then
   done
 fi
 
+# Reviews by other providers, checked once before anything starts: peer_prepare
+# prints how each reviewer is reached and fetches what ACP needs. rc 69: a core
+# reviewer cannot run at all, and its line says why and what to change. A
+# REVIEW_ONLY round checks the core reviewers it runs, and no other.
+PRC=0
+if [ -z "$REVIEW_ONLY" ]; then peer_prepare || PRC=$?; fi
+if [ -n "$REVIEW_ONLY" ] && _lane_on ANTIGRAVITY; then peer_prepare analyst || PRC=$?; fi
+if [ -n "$REVIEW_ONLY" ] && _lane_on CODEX; then peer_prepare reviewer || PRC=$?; fi
+[ "$PRC" -eq 0 ] || { echo "review: a core reviewer cannot run (rc $PRC, the lines above say why); no lane started" >&2; exit "$PRC"; }
+
 # Fresh-cycle guard (prevents stale findings surviving a fix cycle). A reviewer
 # that returns findings as its answer is promoted
 # into ops/REVIEW_*.md ONLY when that file is ABSENT (the `[ ! -f ... ]` guards
@@ -93,11 +103,6 @@ if [ -n "$REVIEW_ONLY" ]; then
   if _lane_on CODEX; then find "$REVIEW_RUN" -maxdepth 1 -name 'codex.txt*' -exec rm -f {} +; fi
 fi
 
-# The CLI each role resolves to, for the promotion check: an optional CLI
-# filling a core role reports through a typed `Status:` line, Codex and agy
-# through their exit code and their answer's last line (and agy's envelope).
-ANALYST_CLI=$(resolve_role analyst 2>/dev/null | cut -f1) || ANALYST_CLI=""
-REVIEWER_CLI=$(resolve_role reviewer 2>/dev/null | cut -f1) || REVIEWER_CLI=""
 # _lane_answer <out>: the file holding a lane's final answer: <out>.last when
 # the helper writes one (invoke_codex does on every attempt: Codex's <out> is
 # the whole session, tool output included), else <out>, which every other helper
@@ -107,10 +112,12 @@ _lane_answer() {
   local POUT=${1:-}
   if [ -e "${POUT}.last" ]; then printf '%s\n' "${POUT}.last"; else printf '%s\n' "$POUT"; fi
 }
-# _promote_ok <cli> <out> — whether a lane that exited 0 may become a REVIEW
+# _promote_ok <out>: whether a lane that exited 0 may become a REVIEW
 # file (a nonzero lane stops the block below before any promotion). It reads
 # the CLI's final answer, never its tool output (_lane_answer: agy's envelope
 # response, claude's result, the assistant text of a stream, Devin's reply).
+# dispatch_role wrote the CLI that gave the answer into <out>.cli: an answer of
+# an earlier round is judged by its own CLI, whatever the roster says by now.
 # An empty answer is never promoted. A CLI outside the core trio has a Status
 # contract: promoted only on DONE or DONE_WITH_CONCERNS (no Status line is
 # "report missing"). A core CLI has none, so its answer reports a status only
@@ -118,7 +125,8 @@ _lane_answer() {
 # NEEDS_CONTEXT there stops the promotion, whatever Coverage line follows; a
 # finding that quotes a Status line further up does not.
 _promote_ok() {
-  local PCLI=${1:-} POUT=${2:-} PANS ST
+  local PCLI POUT=${1:-} PANS ST
+  PCLI=$(cat "${POUT}.cli" 2>/dev/null || true)
   PANS=$(_lane_answer "$POUT")
   if ! grep -q '[^[:space:]]' "$PANS" 2>/dev/null; then
     echo "review: the ${PCLI:-?} lane gave no final answer (${PANS} is empty) — not promoted; read ${POUT}" >&2; return 1
@@ -252,7 +260,7 @@ fi
 
 if _lane_on CODEX; then
 dispatch_role reviewer "logic_reviewer" \
-  "Review scope: tasks marked [R] in ops/TASKS.md; the review package below holds each of those tasks with its fields (Accept:, Fails when: and the rest), the changed files and the diff. Write the review to ops/REVIEW_CODEX.md if you can; otherwise return the review as your response. $REVIEW_JUDGE_RULE $REVIEW_COVERAGE_RULE
+  "Review scope: tasks marked [R] in ops/TASKS.md; the review package below holds each of those tasks with its fields (Accept:, Fails when: and the rest), the changed files and the diff. Return the whole review as your final response: the lead saves that response as ops/REVIEW_CODEX.md, and nothing else you do reaches it. Do not write a file. $REVIEW_JUDGE_RULE $REVIEW_COVERAGE_RULE
 
 ${RPKG}" \
   "$CODEX_OUT" 600 &
@@ -260,53 +268,53 @@ CODEX_PID=$!
 fi
 
 # Wait for both core lanes. A silent failure (an empty REVIEW_*.md that looks
-# like "no findings") fails fast and stops the personas too. rc 40 = the role
-# resolved to the claude lane: the analyst's fallback persona starts detached
+# like "no findings") fails fast and stops the personas too. rc 40 = the lead's
+# own CLI holds the role: the analyst's fallback persona starts detached
 # here, collected by the wait block; the reviewer's is a sub-agent (rc 40
 # below).
 AGY_RC=0; CODEX_RC=0
 if [ -n "$AGY_PID" ]; then wait "$AGY_PID" || AGY_RC=$?; fi
 if [ -n "$CODEX_PID" ]; then wait "$CODEX_PID" || CODEX_RC=$?; fi
 if [ "$AGY_RC" -eq 40 ]; then
-  echo "review: analyst role resolved to the claude lane — its architecture-strategist persona starts detached; the wait block promotes it" >&2
+  echo "review: the lead's own CLI holds the analyst role: its architecture-strategist persona starts detached; the wait block promotes it" >&2
   SRC=0
-  persona_spawn "$REVIEW_RUN" ANALYST_FALLBACK architecture-strategist "$REVIEW_PACKAGE" "$REVIEW_RUN/ANALYST_FALLBACK.md" --brief "$SPEC_BRIEF" || SRC=$?
+  persona_spawn "$REVIEW_RUN" ANALYST_FALLBACK architecture-strategist "$REVIEW_PACKAGE" "$REVIEW_RUN/ANALYST_FALLBACK.md" --cli "$(resolve_lead | cut -f1)" --brief "$SPEC_BRIEF" || SRC=$?
   [ "$SRC" -eq 0 ] || _spawn_failed "the analyst's architecture-strategist" "rc=$SRC"
 elif [ "$AGY_RC" -ne 0 ]; then
   _stop_all
   echo "review: analyst (architecture) reviewer failed rc=$AGY_RC — see $AGY_OUT; $STOPPED" >&2; exit 1
 fi
 if [ "$CODEX_RC" -eq 40 ]; then
-  echo "review: reviewer role resolved to the claude lane — run the logic/security review as a sub-agent (rc 40 below), not a shell helper" >&2
+  echo "review: the lead's own CLI holds the reviewer role: run the logic/security review as a sub-agent (rc 40 below), not a shell helper" >&2
 elif [ "$CODEX_RC" -ne 0 ]; then
   _stop_all
   echo "review: reviewer (logic) reviewer failed rc=$CODEX_RC — see $CODEX_OUT; $STOPPED" >&2; exit 1
 fi
 
-# The analyst returns its review and writes no file, whichever CLI holds the
-# role; the reviewer may have written ops/ or returned it. Promote captured
-# output (scrubbed) for both core lanes: the reviewer lane can be any roster
-# CLI, not just Codex-writes-directly.
-# Promotion guard (KTD2/D-032): promote captured agy output only when it is
-# non-empty prose AND the JSON-envelope status sidecar written by
-# invoke_antigravity reads SUCCESS (a denied/empty run leaves the file empty and
-# returns non-zero — nothing is promoted, AE2). A non-agy roster lane writes no
+# Both core lanes return their review and write no file, whichever CLI holds the
+# role. Promote captured output (scrubbed) for both.
+# Promotion guard (KTD2/D-032): promote output that is non-empty prose AND whose
+# status sidecar, where the lane wrote one (every ACP run, and
+# invoke_antigravity), reads SUCCESS (a denied/empty run leaves the file empty and
+# returns non-zero — nothing is promoted, AE2). Any other lane writes no
 # sidecar and is promoted on non-empty output that passes _promote_ok (an
-# optional CLI's typed report must say DONE or DONE_WITH_CONCERNS). The header records the
-# resolved mode (injection|native|raw) and any denied actions so a degraded run
-# is attributable in the promoted file. What is copied is the lane's final
+# optional CLI's typed report must say DONE or DONE_WITH_CONCERNS). The header
+# (peer_header) says how the review was reached: over ACP with the adapter and
+# the requested and served model, or direct and why, with agy's resolved mode
+# (injection|native|raw), and any denied actions, so a degraded run is
+# attributable in the promoted file. What is copied is the lane's final
 # answer (_lane_answer), for either role: the analyst may be on Codex too.
-if [ ! -f "ops/REVIEW_ANTIGRAVITY.md" ] && [ -s "$AGY_OUT" ] && { [ ! -f "${AGY_OUT}.status" ] || [ "$(cat "${AGY_OUT}.status")" = "SUCCESS" ]; } && _promote_ok "$ANALYST_CLI" "$AGY_OUT"; then
+if [ ! -f "ops/REVIEW_ANTIGRAVITY.md" ] && [ -s "$AGY_OUT" ] && { [ ! -f "${AGY_OUT}.status" ] || [ "$(cat "${AGY_OUT}.status")" = "SUCCESS" ]; } && _promote_ok "$AGY_OUT"; then
   {
-    echo "<!-- captured from analyst-role output; mode=$(cat "${AGY_OUT}.mode" 2>/dev/null || echo unknown); denied_actions=$([ -s "${AGY_OUT}.denied" ] && paste -sd, "${AGY_OUT}.denied" || echo none) -->"
+    echo "<!-- captured from analyst-role output; $(peer_header "$AGY_OUT") -->"
     _scrub < "$(_lane_answer "$AGY_OUT")"
   } > ops/REVIEW_ANTIGRAVITY.md
 fi
-if [ ! -f "ops/REVIEW_CODEX.md" ] && [ -s "$CODEX_OUT" ] && _promote_ok "$REVIEWER_CLI" "$CODEX_OUT"; then
-  { echo "<!-- captured from reviewer-role output; agent could not write ops/ directly (headless permission auto-deny) -->"; _scrub < "$(_lane_answer "$CODEX_OUT")"; } > ops/REVIEW_CODEX.md
+if [ ! -f "ops/REVIEW_CODEX.md" ] && [ -s "$CODEX_OUT" ] && _promote_ok "$CODEX_OUT"; then
+  { echo "<!-- captured from reviewer-role output; $(peer_header "$CODEX_OUT") -->"; _scrub < "$(_lane_answer "$CODEX_OUT")"; } > ops/REVIEW_CODEX.md
 fi
 
-# Codex structured verdict (R16): invoke_codex writes <out>.verdict.json when the
+# Codex structured verdict (R16): the Codex lane writes <out>.verdict.json when the
 # reviewer agent declares an output_schema (logic_reviewer does, via
 # review-verdict.schema.json). Fold it (scrubbed) into REVIEW_CODEX.md so
 # findings-synthesizer actually CONSUMES the structured verdict instead of it
@@ -359,7 +367,7 @@ fi
 if [ -f "$REVIEW_RUN/ANALYST_FALLBACK.pid" ]; then
   R=$(cat "$REVIEW_RUN/ANALYST_FALLBACK.rc" 2>/dev/null || echo missing)
   if [ "$R" = 0 ] && [ -s "$REVIEW_RUN/ANALYST_FALLBACK.md" ]; then
-    [ -f ops/REVIEW_ANTIGRAVITY.md ] || { echo "<!-- analyst lane on the claude lane: architecture-strategist via persona_spawn -->"; _scrub < "$REVIEW_RUN/ANALYST_FALLBACK.md"; } > ops/REVIEW_ANTIGRAVITY.md
+    [ -f ops/REVIEW_ANTIGRAVITY.md ] || { echo "<!-- analyst lane on $(resolve_lead | cut -f1), the lead's own CLI: architecture-strategist via persona_spawn -->"; _scrub < "$REVIEW_RUN/ANALYST_FALLBACK.md"; } > ops/REVIEW_ANTIGRAVITY.md
   else
     echo "review: the analyst's architecture-strategist failed rc=$R — ops/REVIEW_ANTIGRAVITY.md stays a gap" >&2
   fi
@@ -378,4 +386,4 @@ echo "review: every lane collected (REVIEW_RUN=$REVIEW_RUN)"
 
 ## rc 40
 
-If `AGY_RC` or `CODEX_RC` was 40, that role resolved to the claude lane (its default CLI is absent, or the roster pins `cli = "claude"`) under a lead whose sub-agents enforce their tools; under any other lead `dispatch_role` runs `claude -p` itself and returns its exit code. For the analyst lane, the dispatch block starts `architecture-strategist` on the package itself (`persona_spawn`, name `ANALYST_FALLBACK`), and the wait block promotes its report (scrubbed) into `ops/REVIEW_ANTIGRAVITY.md`. For the reviewer lane run a logic + security review as a sub-agent against the `[R]` scope, with the review package's path in its prompt (`$REVIEW_PKG/package.md`), writing `ops/REVIEW_CODEX.md`, so `findings-synthesizer` sees both alongside the other lanes. Its brief carries `REVIEW_JUDGE_RULE` and `REVIEW_COVERAGE_RULE` word for word: a sub-agent file skips promotion, and synthesis reads only its last non-empty line. Print them from a shell that has sourced the helper, as a block here does: `printf '%s\n%s\n' "$REVIEW_JUDGE_RULE" "$REVIEW_COVERAGE_RULE"`. The harness notes carry how that sub-agent is spawned.
+If `AGY_RC` or `CODEX_RC` was 40, the lead's own CLI holds that role. Under a lead whose sub-agents enforce their tools that is a role that resolved to claude (its default CLI is absent, or the roster pins `cli = "claude"`), or either role while `[peers]` has `review = "off"`. Under any other lead only the analyst returns 40, and only while reviews by other providers are off; a role that resolves to claude is a review over ACP there. For the analyst lane, the dispatch block starts `architecture-strategist` on the package itself (`persona_spawn`, name `ANALYST_FALLBACK`), and the wait block promotes its report (scrubbed) into `ops/REVIEW_ANTIGRAVITY.md`. For the reviewer lane run a logic + security review as a sub-agent against the `[R]` scope, with the review package's path in its prompt (`$REVIEW_PKG/package.md`), writing `ops/REVIEW_CODEX.md`, so `findings-synthesizer` sees both alongside the other lanes. Its brief carries `REVIEW_JUDGE_RULE` and `REVIEW_COVERAGE_RULE` word for word: a sub-agent file skips promotion, and synthesis reads only its last non-empty line. Print them from a shell that has sourced the helper, as a block here does: `printf '%s\n%s\n' "$REVIEW_JUDGE_RULE" "$REVIEW_COVERAGE_RULE"`. The harness notes carry how that sub-agent is spawned.

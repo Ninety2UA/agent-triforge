@@ -284,6 +284,14 @@ _lease_root_above() {
   done
 }
 
+# _peer_dir_drop <dir>: remove a review's private folder (_peer_dir, acp.sh),
+# and no other; the links in it are removed, not their targets. acp-peer.sh
+# calls it too.
+_peer_dir_drop() {
+  case "${1:-}" in */triforge-peer.??????) rm -rf "$1" ;; esac
+  return 0
+}
+
 # _list_plugin_briefs <dir> — the role briefs in the plugin's <dir>
 # (grok-agents, devin-agents): each *.md basename without .md, README
 # excluded, sorted and unique; nothing when the directory is missing.

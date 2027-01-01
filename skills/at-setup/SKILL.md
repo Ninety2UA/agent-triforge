@@ -5,7 +5,7 @@ argument-hint: "[lead|opencode|kimi|cursor|devin|grok|roles]"
 disable-model-invocation: true
 metadata:
   triforge-consumer: "lead"
-  version: "4.4.1"
+  version: "4.5.0"
 ---
 
 # Roster Setup
@@ -48,7 +48,7 @@ Every block in the references starts with the same locate-and-source line, so ea
 3. Roles: keep, customize or restore: [roles](references/roles.md).
 4. Optional members: enroll or decline each; Devin's consent, model and plugins; Grok's NOTE: [optional members](references/optional-members.md).
 5. Instruction files: list them for the lead, then apply each change only after the user's yes: [instruction files](references/instruction-files.md).
-6. Egress: show `roster_egress_disclosure`'s lines: [status table](references/status-table.md).
+6. Egress: show `roster_egress_disclosure`'s lines, then how each reviewer is reached (`peer_status`, `peer_prepare`): [status table](references/status-table.md).
 7. The lead, written: where the check's `LEAD-WRITE` line says (`first` runs it right after step 2).
 8. Closing status table and verdict.
 9. Commit offer: workers start from HEAD, so offer to commit what setup wrote (the instruction-files reference).
@@ -69,6 +69,6 @@ Each step is also one validated helper call that an agent can make without the d
 - The `LEAD-*` lines, the pointer visibility, the `HOOKS:` lines with any trust step, the launch line and, for a full-access lead, the confinement statements.
 - The role table and any `roster_write_role` rc lines; one `rc=` line per member walked and each enrollment or decline written.
 - The instruction-file table, each plan, and each write the user said yes to.
-- The `egress:` and `home:` lines.
+- The `egress:`, `home:` and `peers:` lines.
 - The closing status table, CLI · INSTALLED · AUTH · ENROLLED-MODEL · ROLES (ROLES omitted on a broken roster), then the role table when the roster loads.
 - The verdict, the commit offer, the `read_url(*)` permissions block for the user to merge and, when the lead changed, its launch line last.

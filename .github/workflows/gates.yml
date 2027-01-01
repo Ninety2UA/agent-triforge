@@ -175,6 +175,28 @@ jobs:
           fi
           echo "gate fails as designed (rc=$RC, SELF-09 named)"
 
+  # The reviews over ACP against the real acpx, at both ends of the range
+  # scripts/lib/acp-peer.sh names, on the oldest Node acpx runs on. A stub agent
+  # answers, so no model is called and no CLI is needed.
+  acpx-contract:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false # the packages npx fetches run here
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.13.0"
+
+      - name: acpx contract test
+        run: /bin/bash scripts/acpx-contract.sh
+
   site:
     runs-on: ubuntu-latest
     defaults:

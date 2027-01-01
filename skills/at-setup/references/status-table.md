@@ -1,4 +1,4 @@
-# Egress disclosure (step 6), closing status table and verdict (step 8)
+# Egress disclosure and reviewers (step 6), closing status table and verdict (step 8)
 
 **Done when** the egress lines have been shown to the user before the lead is written, and the closing table and the verdict have printed. Every block here starts with the line that locates and sources the helpers, so each runs on its own.
 
@@ -9,9 +9,12 @@ Run it after the members step and before the lead block, so the user sees what l
 ```bash
 ROOT=$(bash "$SKILL_DIR/scripts/locate-triforge.sh") || exit $?; source "$ROOT/scripts/invoke-external.sh"; set +e
 roster_egress_disclosure; echo "rc=$?"
+peer_status; peer_prepare; echo "peers rc=$?"
 ```
 
 `roster_egress_disclosure` computes the list from the roster and the registry: the core trio, each enrolled member, and each optional CLI a role chain names, while a declined member is left out. Each `egress:` line names a provider that receives prompts and code, and the members that send to it share one line (xAI once when both Cursor and Grok are on). Each `home:` line says that the member runs as the user, so it can read the credential files under the home directory and send them to its provider. Show both kinds of line as printed, and add Devin's environment re-import answer when Devin is enrolled (the optional-members reference). `rc=3` means no TOML parser and `rc=4` an unreadable roster; relay the stderr line.
+
+The `peers:` lines say how a review by another provider's model is reached: over ACP and ready, not ready with the reason, or by the CLI's direct call only. `peer_prepare` also downloads what the roster's reviewers need (`acpx` and the CLI's adapter, through `npx`), so the first review does not wait for it. Neither calls a model, and neither asks: these reviews are on from the start. A route that is not ready is no fault of the setup: its reviews run by the direct call. When the user wants it ready, relay the reason (Node 22.13 or later, `jq`, a newer CLI, npm's release-age policy); installing is theirs. When they want no reviews by other providers, or the direct calls, that is `review = "off"` or `transport = "direct"` under `[peers]` in `ops/roster.toml`. `peers rc=69` means a core reviewer cannot run at all until the setting its line names is changed.
 
 ## The closing table
 
