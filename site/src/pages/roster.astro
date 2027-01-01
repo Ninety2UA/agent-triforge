@@ -171,6 +171,7 @@ const leadTabs = LEAD_TABS;
         <p>Setup's role step shows each role's current agent, model and effort, and lets you keep or change each one. It checks every change before it writes it.</p>
         <p>You can also edit <code>ops/roster.toml</code> by hand. A field you leave out keeps the shipped default, so a role that sets only <code>effort</code> keeps its agent and model, and deleting the whole file is safe. Each fallback chain must end at {coreNames}, and none of them can be disabled. A file that breaks a rule fails to load.</p>
         <p>An optional agent is enrolled the first time it is found, at session start or in setup, and Devin only through setup, after you consent. <code>enabled = false</code> on its <code>[members.&lt;name&gt;]</code> table turns it off everywhere: every chain skips it.</p>
+        <p>Codex, Claude Code, Antigravity and OpenCode review over the Agent Client Protocol (ACP) when another provider's agent leads. The other agents, every builder and the specialist personas are called directly. A <code>[peers]</code> table turns reviews by other providers off or keeps them on each agent's own command. <a href="/docs/how-it-works/#reviews-by-another-providers-model">How those reviews run</a></p>
       </div>
       <div class="c-side">
         <Tabs id="roles-step" label="Change the roles from" items={leadTabs}>

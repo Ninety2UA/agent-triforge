@@ -42,7 +42,7 @@ FRAMEWORK_PROTECTED = (
     # the skill locator every at- skill carries a copy of (KTD6)
     "scripts/lib/", "scripts/lease-git-hooks/", "scripts/skill-locator/", "scripts/fixtures/", "scripts/invoke-external.sh", "scripts/coordinate.sh",
     # the probe harness and the release gates
-    "scripts/probe-capabilities.sh", "scripts/probe-self-tests.sh", "scripts/probe-self15-live.sh",
+    "scripts/probe-capabilities.sh", "scripts/probe-self-tests.sh", "scripts/probe-self15-live.sh", "scripts/acpx-contract.sh",
     "scripts/validate-skills.sh", "scripts/validate-versions.sh", "scripts/release-notes.sh",
     # lifecycle hooks, the lead-facing workflows and the persona home. commands/
     # and agents/ ship empty since 4.0 (the workflows are skills/at-*/, the
@@ -78,6 +78,9 @@ PROJECT_PROTECTED = (
     # config from opencode.json / opencode.jsonc, and Cursor still reads the
     # legacy root instruction file .cursorrules
     "opencode.json", "opencode.jsonc", ".cursorrules",
+    # a repository file acpx reads; with the wrong setting in it no review starts
+    # over ACP (acpx_config_guard, acp-peer.sh)
+    ".acpxrc.json",
     # .gitmodules names the URL `git submodule update` pulls into any path a
     # nested repo was recorded at (a builder can record one at .claude/)
     ".gitmodules",

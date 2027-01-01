@@ -34,15 +34,18 @@ Every implementation task, the lead's own included, is built under a per-task le
 When the lead solves a problem whose reasoning would otherwise be lost, it writes a note to `ops/solutions/`, or to `ops/decisions/` for an architectural decision. The [`learnings-researcher`](personas/learnings-researcher.md) persona searches both before new work is planned ([the knowledge loop](docs/team-work.md#the-knowledge-loop-at-compound)).
 
 <a name="whats-new"></a>
-## What's new (v4.4.1)
+## What's new (v4.5.0)
 
-This release fixes three things found by running 4.4.0 on Linux with OpenCode and Cursor signed in. Nothing changes in how you run Triforge. If OpenCode reviews for you, update: its reviews were not read-only.
+This release changes how Triforge reaches the models that review your code. When another provider's model reviews, Triforge starts that provider's CLI over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP), the way [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin) does. The commands you type are the same.
 
-- **An OpenCode review can no longer change files or run commands.** Triforge's OpenCode reviewer is meant to read only. Its definition was marked as a sub-agent, and `opencode run` does not start one directly: it prints one line and runs its default agent, which can edit files and run commands. In a live review it copied files to `/tmp` and ran tests. The definition is corrected, and Triforge now also passes the three denies (edit, shell, web fetch) with every OpenCode review, so they hold whichever agent runs.
-- **Grok Build can build on Linux.** The sandbox profile Triforge writes for a Grok builder blocked the folder Grok itself runs from, so a builder stopped at once. It also left empty locked files in `~/.grok` where folders such as `skills` belong. On Linux the profile no longer blocks anything there: Grok 1.0.83 and later keep the programs they start out of `~/.grok`, and Triforge refuses a Grok builder on an older version. macOS is unchanged.
-- **OpenCode does keep deny rules.** Our notes said it ignored them. Our test had the rules in the wrong order: in OpenCode the last matching rule wins, so `"*": "allow"` belongs first. The rules Triforge ships were in the right order all along.
+- **Reviews by Codex, Claude Code, Antigravity and OpenCode go over ACP.** Each one runs on the CLI you installed, under your own login and limits. Kimi, Cursor, Devin and Grok Build keep their own command. So do the specialist personas, codebase analysis, tests, documentation and every builder. The list is in [How it works](docs/how-it-works.md#reviews-by-another-providers-model).
+- **You need Node 22.13 or later and `jq`.** `npx` fetches the rest, when you run `at-setup` or on the first review. Without them the same review runs by the CLI's own command, as in 4.4.1, and the first line of the review file says why.
+- **Over ACP a reviewer starts in an empty private folder, and the reviewed repository cannot change how a reviewer starts.** Claude Code and Antigravity reviewers have no tool that writes or runs a command. Codex works in its read-only sandbox, and OpenCode may only read, search and list. These are each CLI's own rules, not a sandbox around it.
+- **The review file says which model answered.** Its first line names the route, the versions, the requested and the served model, the effort, and what the reviewer was refused. When the CLI does not report a model, the line says `unverified`.
+- **Reviews by other providers can be turned off.** The `[peers]` table in `ops/roster.toml` does that. It can also keep them on each CLI's own command, or stop a review that cannot run over ACP instead of falling back. Who reviews, with which model and effort, stays in the role tables.
+- **Setup shows each reviewer's route.** `at-setup` says whether it is ready over ACP, and if not, what is missing.
 
-4.4.0, the same day, moved every CLI to its current model at lower efforts: see [its notes](docs/releases/v4.4.0.md).
+Part of the transport, its stand-in agent and the cases of its contract test come from Compound Engineering under the MIT license: see [NOTICES.md](NOTICES.md).
 
 ---
 
@@ -56,7 +59,7 @@ Triforge installs as a plugin into the CLI that leads: one command adds the mark
 
 If you are coming from Triforge 3.x, read [Upgrading from 3.x](docs/upgrading.md) first. The slash commands are now `at-` workflows, and a `CLAUDE.md` left from the 3.x template hides the project's `AGENTS.md` from Claude Code under its default `instructionFiles` mode, `claude-md-or-agents-md`; a user-tier setting changes this.
 
-You need the core trio (Claude Code, Antigravity `agy` and Codex) installed and logged in, Python 3, and on macOS GNU coreutils. Then add the marketplace and install the plugin:
+You need the core trio (Claude Code, Antigravity `agy` and Codex) installed and logged in, Python 3, and on macOS GNU coreutils. Reviews over ACP also need Node 22.13 or later and `jq`; without them each CLI reviews by its own command. Then add the marketplace and install the plugin:
 
 ```bash
 # Claude Code leads
@@ -74,10 +77,10 @@ A Codex lead also needs a trust entry for the project in `~/.codex/config.toml`.
 
 From nothing to a first sprint in five steps:
 
-1. Install the core trio (Claude Code, Antigravity `agy` and Codex) and log in to each. The version floors and READY probes are under [Prerequisites](docs/installation.md#prerequisites).
+1. Install the core trio (Claude Code, Antigravity `agy` and Codex) and log in to each. The version floors, the READY probes and what reviews over ACP need are under [Prerequisites](docs/installation.md#prerequisites).
 2. Install the plugin: `claude plugin marketplace add https://github.com/Ninety2UA/agent-triforge`, then `claude plugin install agent-triforge@agent-triforge` ([Installation](docs/installation.md#installation)).
 3. Start `claude` in your project. The first session bootstraps `ops/`.
-4. Run `/at-setup`. It checks the core trio, asks which CLI leads the project, lets you keep or change the role assignments in `ops/roster.toml`, and offers each optional CLI. It also offers to add Triforge's pointer block to the project's root `AGENTS.md`, and it changes that file or a `CLAUDE.md` only after you say yes.
+4. Run `/at-setup`. It checks the core trio, asks which CLI leads the project, lets you keep or change the role assignments in `ops/roster.toml`, offers each optional CLI, and shows how each reviewer is reached. It also offers to add Triforge's pointer block to the project's root `AGENTS.md`, and it changes that file or a `CLAUDE.md` only after you say yes.
 5. Run `/at-ship <goal>` for an autonomous sprint, or run the phases one at a time ([Typical session flow](#typical-session-flow)).
 
 To lead from Codex instead, install the plugin with the Codex lines under [Installation](docs/installation.md#installation), add the project trust entry, start `codex` in the project, and run `$agent-triforge:at-setup` and then `$agent-triforge:at-ship <goal>` in a Codex prompt. Setup prints the full-access launch line for a Codex lead, and you type it yourself.
@@ -145,6 +148,7 @@ Each version's full notes are one file in [`docs/releases/`](docs/releases/), an
 
 | Version | Date | Summary |
 |---|---|---|
+| [v4.5.0](docs/releases/v4.5.0.md) | 2027-01-01 | Reviews by other providers' models run over ACP |
 | [v4.4.1](docs/releases/v4.4.1.md) | 2026-12-31 | OpenCode reviews are read-only, Grok can build on Linux |
 | [v4.4.0](docs/releases/v4.4.0.md) | 2026-12-31 | Current models at lower efforts, review lanes that follow the change, two hooks removed |
 | [v4.3.2](docs/releases/v4.3.2.md) | 2026-11-23 | Devin runs in-process, a test run no longer asks for a delta review, Gemini 4 in launch order |
@@ -186,6 +190,12 @@ Yes. Install the plugin as described under <a href="docs/installation.md#install
 <summary><strong>Do I need all the CLIs?</strong></summary>
 
 The core trio (Claude, Antigravity, Codex) is the supported baseline; run <a href="skills/at-setup/SKILL.md"><code>at-setup</code></a> to get them live. From the optional tier (OpenCode, Kimi, Cursor, Devin, Grok Build) you enroll any subset through <code>at-setup</code>, and an absent one is skipped cleanly in every roster fallback chain. Claude alone can still run the pipeline in a degraded mode, without the multi-model review, test and analysis lanes.
+</details>
+
+<details>
+<summary><strong>How does another provider's model review my code?</strong></summary>
+
+Triforge starts the CLI you installed, under your own login, and hands it the change. Codex, Claude Code, Antigravity and OpenCode are reached over the Agent Client Protocol (ACP) when another provider's CLI leads; Kimi, Cursor, Devin and Grok Build are called by their own command. ACP needs Node 22.13 or later and <code>jq</code>, and without them the same review runs by the CLI's own command. The review file's first line says which way it ran and which model answered. <code>review = "off"</code> under <code>[peers]</code> in <code>ops/roster.toml</code> turns these reviews off. <a href="docs/how-it-works.md#reviews-by-another-providers-model">How it works</a> has the details and the limits.
 </details>
 
 <details>
@@ -244,7 +254,7 @@ Follow <a href="docs/upgrading.md">Upgrading from 3.x</a>: the slash commands be
 
 ## Contributing
 
-Pull requests to `main` and the `release/` branches run the gates in [`.github/workflows/gates.yml`](.github/workflows/gates.yml) on macOS: the shell syntax check, both validators and their self-tests, and the SELF probe rows. The SELF rows take about 30 minutes, so a pull request to `main` runs them only with the `full-ci` label; they also run nightly on `main` and on `release/` pull requests, skipped there when a pull request changes only the website, `docs/`, the README or decision and solution notes. The workflow's header lists the paths. [`AGENTS.md`](AGENTS.md) lists every check to run before you open one, and the [PR template](.github/PULL_REQUEST_TEMPLATE.md) asks for an evidence table and the validator results.
+Pull requests to `main` and the `release/` branches run the gates in [`.github/workflows/gates.yml`](.github/workflows/gates.yml) on macOS: the shell syntax check, both validators and their self-tests, and the SELF probe rows. One job runs the real `acpx` at both ends of the range Triforge allows, on Linux and macOS. The SELF rows take about 30 minutes, so a pull request to `main` runs them only with the `full-ci` label; they also run nightly on `main` and on `release/` pull requests, skipped there when a pull request changes only the website, `docs/`, the README or decision and solution notes. The workflow's header lists the paths. [`AGENTS.md`](AGENTS.md) lists every check to run before you open one, and the [PR template](.github/PULL_REQUEST_TEMPLATE.md) asks for an evidence table and the validator results.
 
 ### Development (for contributors)
 
@@ -257,7 +267,7 @@ CI cuts the releases. When a version bump lands on `main`, [`release.yml`](.gith
 
 ## License
 
-MIT
+MIT. Code from other projects is listed in [NOTICES.md](NOTICES.md).
 
 ---
 

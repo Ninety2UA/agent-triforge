@@ -5,7 +5,7 @@ disable-model-invocation: true
 argument-hint: "<PR number or URL>"
 metadata:
   triforge-consumer: "lead"
-  version: "4.4.1"
+  version: "4.5.0"
 ---
 
 # Resolve PR Comments

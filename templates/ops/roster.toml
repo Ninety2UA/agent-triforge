@@ -122,6 +122,22 @@ fallbacks = ["claude"]
 #   documenter chain that names it fails to load, because those roles run
 #   outside a lease.
 
+# --- Reviews by other providers ------------------------------------------------
+# With a Claude Code lead, Codex and Antigravity review; with a Codex lead,
+# Claude Code does. Codex, Claude Code, Antigravity and OpenCode V1 are reached
+# over the Agent Client Protocol (ACP): npx starts `acpx` and the CLI's adapter,
+# which need Node 22.13 or later and jq, and your installed CLI runs under your
+# own login. Without them the same review runs by the CLI's direct call, and the
+# review file says so. Who reviews, with which model and effort, stays in
+# [roles.reviewer], [roles.analyst] and [members.<cli>].
+#
+# To change how, uncomment (these are the defaults). TRIFORGE_PEERS_REVIEW,
+# TRIFORGE_PEERS_TRANSPORT and TRIFORGE_PEERS_FALLBACK set one for a single run.
+# [peers]
+# review = "on"          # off: no other provider's model reviews; the lead's own CLI does
+# transport = "acp"      # direct: every review by the CLI's direct call
+# fallback = "direct"    # none: a review that cannot run over ACP does not run at all
+
 [promotion]
 # KTD-5 user gate: when true, the lead pauses at wave end for explicit user
 # approval before promoting the sprint integration branch to main. Diffs that

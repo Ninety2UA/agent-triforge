@@ -34,6 +34,24 @@ DEFAULTS = {
 }
 '
 
+# _PEERS_PY: the [peers] table, reviews by other providers (scripts/lib/acp.sh),
+# spliced into resolve_role, which checks it on every load, and peer_settings
+# (single-quoted: double quotes only inside). peers_load(roster, reject) returns
+# the three values, each the first of its list when the table leaves it out.
+_PEERS_PY='
+PEERS_VALID = {"review": ("on", "off"), "transport": ("acp", "direct"), "fallback": ("direct", "none")}
+def peers_load(roster, reject):
+    t = roster.get("peers", {})
+    if not isinstance(t, dict):
+        reject("[peers] must be a table (" + ", ".join(PEERS_VALID) + ")")
+    for k, v in t.items():
+        if k not in PEERS_VALID:
+            reject("[peers] has an unknown key " + repr(k) + " (valid: " + ", ".join(PEERS_VALID) + ")")
+        if v not in PEERS_VALID[k]:
+            reject("[peers] " + k + " = " + repr(v) + " (valid: " + ", ".join(PEERS_VALID[k]) + ")")
+    return {k: t.get(k, v[0]) for k, v in PEERS_VALID.items()}
+'
+
 # resolve_role <role> — map a task-type role (builder | reviewer | tester |
 # analyst | documenter) to the member that should handle it right now.
 # Prints one line on success:   cli<TAB>model<TAB>effort
@@ -56,6 +74,8 @@ DEFAULTS = {
 #   - [members.<core-trio>] enabled=false is rejected (cannot be disabled)
 #   - a [lead] table must name a CLI that can lead, with valid fields (KTD1;
 #     lead_load in _LEAD_PY, below)
+#   - a [peers] table holds only its three keys, each with a listed value
+#     (peers_load in _PEERS_PY, above)
 #   - a consent CLI (devin) needs a recorded consent before it is enabled or
 #     named in a chain, and a role-limited CLI takes another role only through
 #     its recorded opt-in (R24; member_rules in _MEMBER_RULES_PY, below)
@@ -76,6 +96,8 @@ DEFAULTS = {
 # goes to a DIFFERENT builder, so lease_requeue excludes previous_builder).
 # resolve_role also adds opencode itself when the installed binary is V2 or
 # its version can't be read (D-049), with one stderr WARNING per call.
+# RESOLVE_ROLE_USER_EFFORT=1 adds a fourth field: 1 when the roster itself sets
+# the role's effort, 0 when it is the shipped default (dispatch_role).
 resolve_role() {
   local ROLE=${1:?usage: resolve_role <role>}
   # Prime TRIFORGE_CURSOR_BIN for the BINARY map below: on a host that ships
@@ -108,6 +130,7 @@ ${_INSTALL_FIX_PY}
 ${_ROLE_DEFAULTS_PY}
 ${_LEAD_PY}
 ${_MEMBER_RULES_PY}
+${_PEERS_PY}
 try:
     import tomllib
 except ImportError:
@@ -157,6 +180,7 @@ for name, entry in members.items():
         reject('[members.' + name + '] enabled = false — the core trio cannot be disabled')
 # [lead] (KTD1): a lead that cannot load fails every load, like a bad role.
 lead_load(roster, reject)
+peers_load(roster, reject)
 
 merged = {}
 for name, dflt in DEFAULTS.items():
@@ -227,7 +251,7 @@ for idx, cli in enumerate(chain):
             if mm:
                 sfx = {'low': 'low', 'medium': 'medium', 'high': 'high'}.get(e, 'xhigh')
                 model = cursor_grok_id(mm.group(1), sfx, mm.group(3))
-    print(cli + '\t' + str(model) + '\t' + str(entry['effort']))
+    print(cli + '\t' + str(model) + '\t' + str(entry['effort']) + (('\t' + str(int(entry['user_effort']))) if os.environ.get('RESOLVE_ROLE_USER_EFFORT') else ''))
     sys.exit(0)
 
 terminus = chain[-1]
@@ -239,8 +263,9 @@ sys.exit(6)
 "
 }
 
-# Distinct return code meaning "this role resolved to the claude lane; spawn a
-# native Agent-tool subagent instead of a background CLI helper" (see
+# Distinct return code meaning "the lead's own CLI holds this role": it resolved
+# to the claude lane, or [peers] review is "off". Spawn a native Agent-tool
+# subagent, or under a lead without one the caller's fallback persona (see
 # dispatch_role). Deliberately outside the codes the invoke_* helpers and
 # timeout(1) use (1, 124, 125-127) and outside resolve_role's 2-6.
 _RC_DISPATCH_ROLE_CLAUDE=40
@@ -272,6 +297,13 @@ _RC_DISPATCH_ROLE_CLAUDE=40
 # CLI whose agent name has no brief there runs with one of that CLI's own
 # (_dispatch_role_brief), so its answer carries the typed Status report.
 #
+# A reviewer or an analyst whose CLI belongs to another provider than the lead
+# goes through peer_review (scripts/lib/acp.sh): over ACP where that CLI has a
+# route, else by that CLI's own helper. With [peers] review = "off" no other
+# provider reviews. A lead with tool-enforcing sub-agents then runs both roles
+# itself (rc 40). Under any other lead the analyst gets rc 40 as well, for the
+# caller's fallback persona, and the reviewer runs on the lead's own CLI.
+#
 # Callers MUST invoke this in a context that ignores set -e (e.g.
 # `dispatch_role ... || RC=$?`), exactly like the invoke_* helpers — otherwise a
 # nonzero helper return would abort the sourcing shell.
@@ -281,38 +313,74 @@ dispatch_role() {
   local PROMPT=${3:?usage: dispatch_role <role> <agent-name> <prompt> [output-file] [timeout]}
   local OUTPUT_FILE=${4:-"${TMPDIR:-/tmp}/dispatch_${ROLE}_$$_$(date +%s).txt"}
   local TIMEOUT=${5:-600}
-  local RESOLVED CLI MODEL EFFORT
-  RESOLVED=$(resolve_role "$ROLE") || return $?
+  local RESOLVED CLI MODEL EFFORT USER_EFFORT PEERS NATIVE="" PEER=""
+  RESOLVED=$(RESOLVE_ROLE_USER_EFFORT=1 resolve_role "$ROLE") || return $?
   CLI=$(printf '%s\n' "$RESOLVED" | cut -f1)
   MODEL=$(printf '%s\n' "$RESOLVED" | cut -f2)
   EFFORT=$(printf '%s\n' "$RESOLVED" | cut -f3)
+  USER_EFFORT=$(printf '%s\n' "$RESOLVED" | cut -f4)
   echo "dispatch_role: role=${ROLE} -> cli=${CLI} model=${MODEL:-<default>} effort=${EFFORT} agent=${AGENT_NAME}" >&2
   # The role rule at dispatch (R24), the same check lease_dispatch makes: the
   # resolved member must still be allowed this role (rc 5)
   _member_role_ok "$CLI" "$ROLE" || return $?
+  case "$ROLE" in
+    reviewer|analyst) if _peer_other_provider "$CLI"; then PEER=1; fi ;;
+  esac
+  if [ -n "$PEER" ]; then
+    _lead_resolve || return $?
+    PEERS=$(peer_settings) || return $?
+    case "$PEERS" in
+      off*)
+        NATIVE=$(lead_field lead.native_subagents_enforced_tools) || return $?
+        if [ "$NATIVE" = true ] || [ "$ROLE" = analyst ]; then
+          echo "dispatch_role: reviews by other providers are off ([peers] review = \"off\"); the lead's own CLI holds the ${ROLE} role" >&2
+          printf 'DISPATCH_ROLE_CLAUDE %s %s\n' "$AGENT_NAME" "$OUTPUT_FILE"
+          return "$_RC_DISPATCH_ROLE_CLAUDE"
+        fi
+        CLI=$_LEAD_CLI PEER=""
+        MODEL=$(_roster_member_field "$CLI" model 2>/dev/null) || MODEL=""
+        MODEL=${MODEL:-$(cli_field "$CLI" model)}
+        echo "dispatch_role: reviews by other providers are off ([peers] review = \"off\"); the reviewer runs on ${CLI}, the lead's own CLI (model ${MODEL})" >&2
+        ;;
+    esac
+  fi
   # The registry's lane field decides the subagent path (claude today): review/
   # test work on a "subagent" lane runs as a native Agent-tool subagent when the
   # lead's sub-agents enforce their tools, else as `claude -p` (see above).
   if [ "$(cli_field "$CLI" lane 2>/dev/null || true)" = "subagent" ]; then
-    local NATIVE=""
     NATIVE=$(lead_field lead.native_subagents_enforced_tools) || return $?
     if [ "$NATIVE" = true ]; then
       printf 'DISPATCH_ROLE_CLAUDE %s %s\n' "$AGENT_NAME" "$OUTPUT_FILE"
       return "$_RC_DISPATCH_ROLE_CLAUDE"
     fi
-    _dispatch_role_claude "$ROLE" "$AGENT_NAME" "$PROMPT" "$OUTPUT_FILE" "$TIMEOUT" "$MODEL" "$EFFORT"
-    return $?
   fi
   # A reviewer or analyst on an optional-tier CLI runs with one of that CLI's
-  # own briefs, which carry the typed Status report (_dispatch_role_brief)
+  # own briefs, which carry the typed Status report (_dispatch_role_brief).
+  # <out>.cli names the CLI: whoever reads the answer has to know which it was
   case "$ROLE" in
     reviewer|analyst)
+      printf '%s\n' "$CLI" > "${OUTPUT_FILE}.cli" || return 1
       if [ "$(cli_field "$CLI" tier 2>/dev/null || true)" = optional ]; then
         AGENT_NAME=$(_dispatch_role_brief "$CLI" "$ROLE" "$AGENT_NAME")
       fi
       ;;
   esac
+  if [ -n "$PEER" ]; then
+    peer_review "$CLI" "$ROLE" "$AGENT_NAME" "$PROMPT" "$OUTPUT_FILE" "$TIMEOUT" "$MODEL" "$EFFORT" "$USER_EFFORT"
+    return $?
+  fi
+  _dispatch_direct "$CLI" "$ROLE" "$AGENT_NAME" "$PROMPT" "$OUTPUT_FILE" "$TIMEOUT" "$MODEL" "$EFFORT"
+}
+
+# _dispatch_direct <cli> <role> <agent-name> <prompt> <output-file> <timeout>
+#   <model> <effort>: run <cli>'s own helper for dispatch_role, or for
+# peer_review when a review does not go over ACP. Returns the helper's rc.
+_dispatch_direct() {
+  local CLI=$1 ROLE=$2 AGENT_NAME=$3 PROMPT=$4 OUTPUT_FILE=$5 TIMEOUT=$6 MODEL=$7 EFFORT=$8 SANDBOX=""
   case "$CLI" in
+    claude)
+      _dispatch_role_claude "$ROLE" "$AGENT_NAME" "$PROMPT" "$OUTPUT_FILE" "$TIMEOUT" "$MODEL" "$EFFORT"
+      ;;
     antigravity)
       AGY_MODEL="$MODEL" invoke_antigravity "$AGENT_NAME" "$PROMPT" "$OUTPUT_FILE" "$TIMEOUT"
       ;;
@@ -323,7 +391,9 @@ dispatch_role() {
       # effort customization reaches `codex exec -m` / -c model_reasoning_effort.
       # The shipped defaults (gpt-6.3-astra, medium) match the agents.toml pins, so
       # this is a no-op until a user actually customizes the role.
-      CODEX_MODEL="$MODEL" CODEX_EFFORT="$EFFORT" invoke_codex "$AGENT_NAME" "$PROMPT" "$OUTPUT_FILE" "$TIMEOUT"
+      # A reviewer or analyst writes nothing, also when its entry names no sandbox.
+      case "$ROLE" in reviewer|analyst) SANDBOX=read-only ;; esac
+      CODEX_MODEL="$MODEL" CODEX_EFFORT="$EFFORT" CODEX_DEFAULT_SANDBOX="$SANDBOX" invoke_codex "$AGENT_NAME" "$PROMPT" "$OUTPUT_FILE" "$TIMEOUT"
       ;;
     opencode)
       OPENCODE_MODEL="$MODEL" invoke_opencode "$AGENT_NAME" "$PROMPT" "$OUTPUT_FILE" "$TIMEOUT" "$EFFORT"

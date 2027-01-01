@@ -39,7 +39,9 @@ test('core trio, egress, role limits, consent and lead come from the registry', 
 });
 
 test('each CLI is named after its row in docs/compatibility.md', () => {
-  const rows = readFileSync(join(REPO, 'docs/compatibility.md'), 'utf8').split('\n').filter((l) => /^\| [A-Z]/.test(l) && !l.startsWith('| CLI '));
+  // the table that starts with a CLI column; the page has others
+  const table = readFileSync(join(REPO, 'docs/compatibility.md'), 'utf8').split(/\n(?=\| CLI )/)[1].split('\n\n')[0];
+  const rows = table.split('\n').slice(2);
   assert.equal(rows.length, getClis().length);
   for (const cli of getClis()) {
     const row = rows.find((r) => r.includes(`(\`${cli.binary}\``));

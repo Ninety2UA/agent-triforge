@@ -13,10 +13,12 @@
    AGY_OUT="${TMPDIR:-/tmp}/antigravity_build_$$_$(date +%s).txt"
    TEST_OUT="${TMPDIR:-/tmp}/tests_build_$$_$(date +%s).txt"
 
-   # Architecture review for build scope
-   invoke_antigravity "architecture-reviewer" \
+   # Architecture review for build scope, by another provider's model (over ACP
+   # where it can). rc 40: [peers] review = "off", so the block below gives it to
+   # the architecture-strategist persona, which runs on the lead's own CLI.
+   peer_review antigravity analyst "architecture-reviewer" \
      "Review <scope> for architecture. Return the whole review as your final response: the lead saves that response as ops/REVIEW_ANTIGRAVITY.md. Do not write a file and do not run a command." \
-     "$AGY_OUT" 600 &
+     "$AGY_OUT" 600 "${AGY_MODEL:-}" &
    AGY_PID=$!
 
    # Test writing for build scope, by the roster's tester role. rc 40: Claude Code
@@ -31,22 +33,27 @@
    AGY_RC=0; TEST_RC=0
    wait $AGY_PID || AGY_RC=$?
    wait $TEST_PID || TEST_RC=$?
+   if [ $AGY_RC -eq 40 ]; then
+     AGY_RC=0
+     echo "Review scope: <scope>" > "${AGY_OUT}.scope"
+     dispatch_persona architecture-strategist "${AGY_OUT}.scope" "$AGY_OUT" --cli "$(resolve_lead | cut -f1)" \
+       --brief "Review the files in the scope for architecture." || AGY_RC=$?
+     echo "none (reviews by other providers are off; the lead's own CLI ran architecture-strategist)" > "${AGY_OUT}.transport"
+   fi
    if [ $AGY_RC -ne 0 ] || { [ $TEST_RC -ne 0 ] && [ $TEST_RC -ne 40 ]; }; then
      echo "build: helper failed — antigravity=$AGY_RC tester=$TEST_RC" >&2
      echo "build: last stderr in $AGY_OUT / $TEST_OUT" >&2
      exit 1
    fi
 
-   # Promotion guard (KTD2/D-032): promote captured agy output only when it is
-   # non-empty prose AND the JSON-envelope status sidecar written by
-   # invoke_antigravity reads SUCCESS (a denied/empty run leaves the file empty and
-   # returns non-zero — nothing is promoted, AE2). A non-agy roster lane writes no
-   # sidecar and is promoted on non-empty output as before. The header records the
-   # resolved mode (injection|native|raw) and any denied actions so a degraded run
-   # is attributable in the promoted file.
+   # Promotion guard (KTD2/D-032): promote output that is non-empty prose AND whose
+   # status sidecar, where there is one, reads SUCCESS (a denied/empty run leaves
+   # the file empty and returns non-zero — nothing is promoted, AE2). The header
+   # (peer_header) says how the review was reached, by which model, and what was
+   # denied, so a degraded run is attributable in the promoted file.
    if [ ! -f "ops/REVIEW_ANTIGRAVITY.md" ] && [ -s "$AGY_OUT" ] && { [ ! -f "${AGY_OUT}.status" ] || [ "$(cat "${AGY_OUT}.status")" = "SUCCESS" ]; }; then
      {
-       echo "<!-- captured from architecture-reviewer output; mode=$(cat "${AGY_OUT}.mode" 2>/dev/null || echo unknown); denied_actions=$([ -s "${AGY_OUT}.denied" ] && paste -sd, "${AGY_OUT}.denied" || echo none) -->"
+       echo "<!-- captured from architecture-reviewer output; $(peer_header "$AGY_OUT") -->"
        _scrub < "$AGY_OUT"
      } > ops/REVIEW_ANTIGRAVITY.md
    fi

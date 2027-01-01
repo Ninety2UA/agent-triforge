@@ -8,7 +8,7 @@ It was written from the documentation and the workflows, with no recorded run be
 
 You need:
 
-- Claude Code, Antigravity (`agy`) and Codex, each installed and logged in, plus git, Python 3 and, on macOS, GNU coreutils. [Getting started](/docs/getting-started/#prerequisites) lists the versions and the checks.
+- Claude Code, Antigravity (`agy`) and Codex, each installed and logged in, plus git, Python 3 and, on macOS, GNU coreutils. Reviews over ACP also use Node 22.13 or later and `jq`. [Getting started](/docs/getting-started/#prerequisites) lists the versions and the checks.
 - A project of your own in a git repository, with at least one commit.
 
 Each phase sends prompts and code from your repository to the providers behind the CLIs it calls, and in Phase 0 the analyst reads the whole repository. [Data egress](/guides/data-egress/) says what goes where.

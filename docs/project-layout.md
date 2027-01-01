@@ -27,6 +27,7 @@ agent-triforge/                     (plugin — installed automatically)
 │   └── handlers/                     2 lifecycle hook scripts (session start, pre-compact)
 ├── settings.json                     Default env vars
 ├── AGENTS.md                         The plugin's own instructions: checks, conventions, confinement, human-only actions
+├── NOTICES.md                        Code from other projects, and its licenses
 ├── templates/                        Project bootstrapping templates (AGENTS.md pointer block, ops/ skeleton, per-CLI files)
 ├── scripts/coordinate.sh            Outer loop for context recovery
 └── scripts/validate-*.sh            Release gates: skill structure; version lockstep + ladder one-definition + stale-pin sweep
@@ -96,6 +97,7 @@ All agents coordinate through markdown files in [`ops/`](../templates/ops/), the
 | Which optional CLIs take part | Run `at-setup` (or `at-setup opencode`, `kimi`, `cursor`, `devin`, `grok`) to enroll or decline each. `enabled = false` under `[members.<cli>]` removes a member from every role and fallback chain, and setting it back to `true` restores it. The core trio can't be disabled. |
 | Devin's role | Devin joins only with your consent on record, and reviews and analyzes by default. It builds only after a separate opt-in: `opt_in = ["builder"]` in `[members.devin]`. |
 | Which CLI leads | Run `at-setup lead`. The switch refuses while leases are open; `--force` hands them to the new lead without spending a requeue. |
+| How other providers' models review | Set `[peers]` in `ops/roster.toml`: turn these reviews off, or run them by each CLI's own command instead of over ACP. [How it works](how-it-works.md#reviews-by-another-providers-model) has the settings. |
 | Whether promotion waits for you | Set `require_user_approval = true` under `[promotion]` in `ops/roster.toml`, and the lead pauses at the end of each wave for your approval before promoting to `main`. A diff that touches a protected path needs that approval regardless. |
 | A portable skill | Copy it to a directory with a different name under `.agents/skills/`. Triforge refreshes only its own unchanged copies, so an edited copy under a shipped name is kept with a notice but no longer updated. You can delete any skill directory you don't want. |
 | Your project's instructions | Edit the project's root `AGENTS.md`. Keep Triforge's marked pointer block from [`templates/AGENTS.md`](../templates/AGENTS.md) in it. |

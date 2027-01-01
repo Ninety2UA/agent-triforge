@@ -650,7 +650,8 @@ _persona_safe_mode_ok() {
 # sandbox on codex: a permission profile (codex 0.160: default_permissions and
 # [permissions.<name>]) that extends codex's own :read-only and denies the
 # claude lane's credential paths (_CLAUDE_CRED_PATHS, "~" spelled out from this
-# HOME, the one _adapter_env forwards, and _claude_config_cred), so a codex
+# HOME, the one _adapter_env forwards, and _claude_config_cred) and the folder
+# CODEX_HOME names, so a codex
 # read persona reads no credential file and writes nothing. It still reads
 # the rest of the disk, as every codex worker does. No -s rides with it: -s
 # replaces the profile
@@ -663,7 +664,7 @@ _persona_safe_mode_ok() {
 _PERSONA_CODEX_PROFILE=()
 _persona_codex_profile() {
   local F
-  F=$(PC_CRED="$_CLAUDE_CRED_PATHS" PC_OWN="$(_claude_config_cred)" PC_HOME="${HOME:-}" python3 -c "${_PY_PRELUDE}"'
+  F=$(PC_CRED="$_CLAUDE_CRED_PATHS" PC_OWN="$(_claude_config_cred)" PC_HOME="${HOME:-}" PC_CODEX="${CODEX_HOME:-}" python3 -c "${_PY_PRELUDE}"'
 import json, os
 home, paths = os.environ["PC_HOME"].rstrip("/"), []
 for p in os.environ["PC_CRED"].split():
@@ -672,9 +673,10 @@ for p in os.environ["PC_CRED"].split():
             raise SystemExit(1)
         p = home + p[1:]
     paths.append(p)
-for own in [p for p in os.environ["PC_OWN"].split("\n") if p]:
+for own in os.environ["PC_OWN"].split("\n") + [os.environ["PC_CODEX"]]:
     # as given and with its symlinks resolved (_claude_config_cred)
-    paths += [own, os.path.realpath(own)]
+    if own:
+        paths += [os.path.abspath(own), os.path.realpath(own)]
 # each path once: a config home that is ~/.claude itself, or a link to it,
 # names ~/.claude/.credentials.json again, and TOML refuses a key given twice
 print("{" + ",".join(json.dumps(p) + "=\"deny\"" for p in dict.fromkeys(paths)) + "}")

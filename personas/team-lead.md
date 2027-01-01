@@ -61,7 +61,7 @@ At wave end:
 
 ### 7. Invoke external agents
 You can invoke Antigravity and Codex for review/testing via the unified helper
-(which handles model pinning, timeouts, retries, and native-agent routing). Reach it
+(which handles model pinning, timeouts, retries, and how the model is reached). Reach it
 through the at-build skill's locator: `$SKILL_DIR` is that skill's directory, which the
 lead names in your spawn prompt; never run a project's own `scripts/locate-triforge.sh`.
 ```bash
@@ -70,8 +70,10 @@ ROOT=$(bash "$SKILL_DIR/scripts/locate-triforge.sh") || exit $?; source "$ROOT/s
 AGY_OUT="${TMPDIR:-/tmp}/antigravity_team_$$_$(date +%s).txt"
 TEST_OUT="${TMPDIR:-/tmp}/tests_team_$$_$(date +%s).txt"
 
-# Architecture review for changed scope (Antigravity)
-invoke_antigravity "architecture-reviewer" \
+# Architecture review for changed scope (Antigravity). rc 40: reviews by other
+# providers are off ([peers] in ops/roster.toml), so the block below gives it to the
+# architecture-strategist persona, which runs on the lead's own CLI.
+peer_review antigravity analyst "architecture-reviewer" \
   "Review the changes in [files]. Return the whole review as your final response: the lead saves that response as ops/REVIEW_ANTIGRAVITY.md. Do not write a file and do not run a command." \
   "$AGY_OUT" 600 &
 AGY_PID=$!
@@ -87,6 +89,12 @@ TEST_PID=$!
 AGY_RC=0; TEST_RC=0
 wait $AGY_PID || AGY_RC=$?
 wait $TEST_PID || TEST_RC=$?
+if [ $AGY_RC -eq 40 ]; then
+  AGY_RC=0
+  echo "Review scope: [files]" > "${AGY_OUT}.scope"
+  dispatch_persona architecture-strategist "${AGY_OUT}.scope" "$AGY_OUT" --cli "$(resolve_lead | cut -f1)" \
+    --brief "Review the changed files in the scope for architecture." || AGY_RC=$?
+fi
 if [ $AGY_RC -ne 0 ] || { [ $TEST_RC -ne 0 ] && [ $TEST_RC -ne 40 ]; }; then
   echo "team-lead: helper failed — antigravity=$AGY_RC tester=$TEST_RC" >&2
 fi

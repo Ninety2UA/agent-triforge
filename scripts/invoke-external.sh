@@ -52,6 +52,10 @@
 #                       review_coverage_gaps, review_verdict_coverage; KTD5),
 #                       the plan and verify verdicts (persona_verdict) and the
 #                       planning learnings gate (learnings_store_empty)
+#   lib/acp.sh          reviews by another provider's model over ACP:
+#                       peer_review, peer_prepare, peer_status, peer_header. The
+#                       transport is lib/acp-peer.sh, a program this loader
+#                       does not source
 #   lib/lease.sh        the lease lifecycle + _adapter_env + the typed-report parser
 # Function names and contracts are unchanged by the split; commands keep
 # sourcing this file only.
@@ -59,6 +63,7 @@
 # Functions:
 #   invoke_antigravity   <agent-name> <prompt> [output-file] [timeout-seconds]
 #   invoke_codex         <agent-name> <prompt> [output-file] [timeout-seconds]
+#   peer_review          <cli> <role> <agent-name> <prompt> <output-file> <timeout-seconds> [<model> [<effort>]]
 #   resolve_role         <role>   — roster lookup: prints cli<TAB>model<TAB>effort
 #   dispatch_persona     <persona> <input> <out> [flags] — run a persona (persona.sh)
 #   persona_spawn        <run-dir> <name> <persona> <input> <out> [flags] — the same, detached
@@ -157,7 +162,7 @@ triforge_plugin_root() { printf '%s\n' "$_TRIFORGE_PLUGIN_ROOT"; }
 
 # Load the lanes (fail-closed: a missing lib is a broken install, never a
 # silently narrower helper).
-for _triforge_lib in common registry antigravity codex opencode kimi cursor devin grok roster bootstrap instructions lease-wait persona gates lease; do
+for _triforge_lib in common registry antigravity codex opencode kimi cursor devin grok roster bootstrap instructions lease-wait persona gates acp lease; do
   if [ ! -f "${_TRIFORGE_SCRIPTS_DIR}/lib/${_triforge_lib}.sh" ]; then
     echo "invoke-external.sh: ERROR missing ${_TRIFORGE_SCRIPTS_DIR}/lib/${_triforge_lib}.sh — the plugin install is incomplete (reinstall: claude plugin install agent-triforge@agent-triforge)" >&2
     return 2 2>/dev/null || exit 2
